@@ -865,7 +865,7 @@ pub(in crate::explorer) fn modified_cell(
         .flex_none()
         .w(crate::prefs::age_badge_width())
         .h_full()
-        .py(theme::scaled_px(1.))
+        .py(theme::scaled_px(4.))
         .mr(theme::s_8())
         .children(age.map(|age| {
             let (fill, ink) = theme::age_badge(age.minutes);
@@ -875,8 +875,10 @@ pub(in crate::explorer) fn modified_cell(
                 .flex()
                 .items_center()
                 .justify_end()
-                .px(theme::s_6())
-                .bg(fill)
+                .px(theme::scaled_px(3.))
+                .text_size(theme::fs_11())
+                // Let the list through a little: the dates are what is read.
+                .bg(gpui::Rgba { a: 0.8, ..fill })
                 .text_color(ink)
                 .child(
                     div()
