@@ -339,6 +339,9 @@ const STAYS_LOCAL: &[&str] = &[
     // The Shelf over the sidebar's bottom row: a panel of rows with the paper's fill, not a
     // settings card.
     "workspace/shelf_view/card.rs shelf_card",
+    // kibaek's "1" and "2" over a folder's row, drawn as the numbers of the panes they open in;
+    // components have an icon or a label's room around them.
+    "workspace/sidebar/folder_groups.rs pane_buttons",
     // The open menu's rows as a screen reader is told them, never drawn: the menu draws its
     // rows with MenuRow in its own window.
     "workspace/sidebar/menu.rs told_menu_rows",
@@ -970,6 +973,12 @@ const DROPS: &[(&str, usize, usize, &str)] = &[
         0,
         2,
         "the bottom row's Recycle Bin, and a workspace, which takes an icon",
+    ),
+    (
+        "workspace/sidebar/folder_groups.rs",
+        3,
+        1,
+        "a folder group: folders and tabs get in it; the groups and their folders reordered",
     ),
     (
         "workspace/sidebar/groups.rs",

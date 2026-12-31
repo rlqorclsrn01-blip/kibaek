@@ -517,7 +517,7 @@ impl Sidebar {
 
     /// A folder row's icon, its own if it has one. The sidebar draws the active pane's icons, so
     /// without a pane it has only the plain one.
-    fn tree_folder_icon(&self, path: Rc<Path>, cx: &App) -> AnyElement {
+    pub(super) fn tree_folder_icon(&self, path: Rc<Path>, cx: &App) -> AnyElement {
         match &self.props.view {
             Some(view) => folder_icon(&view.read(cx).media, path, theme::icon()).into_any_element(),
             None => kind_icon(FileKind::Folder, theme::icon()),

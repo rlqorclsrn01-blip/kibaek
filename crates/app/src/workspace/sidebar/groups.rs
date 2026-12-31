@@ -522,6 +522,10 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         let settings = &SettingsStore::global(cx).read(cx).settings;
+        if settings.has_folder_groups() {
+            self.move_folder_group_by_key(name, to, cx);
+            return;
+        }
         let count = settings.favorite_groups.len();
         let Some(place) = settings
             .group_named(name)
@@ -544,6 +548,12 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         let settings = &SettingsStore::global(cx).read(cx).settings;
+        if let PinSlot::Group { group, at } = slot
+            && settings.has_folder_groups()
+        {
+            self.move_folder_row_by_key(path, (group, at), to, cx);
+            return;
+        }
         let Some(to) = settings.key_slot(slot, to) else {
             return;
         };
@@ -573,6 +583,14 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if SettingsStore::global(cx)
+            .read(cx)
+            .settings
+            .has_folder_groups()
+        {
+            self.new_folder_group(Some(path), window, cx);
+            return;
+        }
         let places = Arc::clone(&self.active_view().read(cx).places);
         let mut name = String::new();
         SettingsStore::global(cx).update(cx, |s, cx| {
@@ -588,7 +606,16 @@ impl Workspace {
     pub(super) fn rename_group(&self, name: &str, typed: &str, cx: &mut Context<Self>) {
         let mut now = None;
         SettingsStore::global(cx).update(cx, |s, cx| {
-            s.update(|st| now = st.rename_favorite_group(name, typed), cx);
+            s.update(
+                |st| {
+                    now = if st.has_folder_groups() {
+                        st.rename_folder_group(name, typed)
+                    } else {
+                        st.rename_favorite_group(name, typed)
+                    };
+                },
+                cx,
+            );
         });
         let mut cursor = self.sidebar.read(cx).keys.cursor.borrow_mut();
         if let Some(now) = now
@@ -605,6 +632,16 @@ impl Workspace {
         group: Option<&str>,
         cx: &mut Context<Self>,
     ) {
+        // A folder group takes it too, and it stays in the others.
+        if let Some(group) = group
+            && SettingsStore::global(cx)
+                .read(cx)
+                .settings
+                .has_folder_groups()
+        {
+            Self::add_folder_to_group(&path, group, cx);
+            return;
+        }
         let places = Arc::clone(&self.active_view().read(cx).places);
         SettingsStore::global(cx).update(cx, |s, cx| {
             s.update(|st| st.move_to_group(&path, group, &places), cx);
@@ -617,6 +654,9 @@ impl Workspace {
 /// "Move to group ›" of the favorite at `path`: the groups, the one it is in checked, then "No
 /// group" while it is in one, and "New group…".
 pub(super) fn group_rows(path: &Path, settings: &Settings) -> Vec<SidebarRow> {
+    if settings.has_folder_groups() {
+        return super::folder_groups::add_rows(path, settings.groups_of_folders());
+    }
     let is_in = settings.favorite_group(path).map(|group| &*group.name);
     let to = |group: Option<&str>| SidebarAction::MoveToGroup {
         path: path.to_path_buf(),

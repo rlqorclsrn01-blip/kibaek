@@ -359,6 +359,20 @@ impl Workspace {
                     self.move_favorite_to_group(path, group.as_deref(), cx);
                 }
             }
+            SidebarAction::MoveGroup { name, to } => {
+                SettingsStore::global(cx).update(cx, |s, cx| {
+                    s.update(|st| st.move_folder_group(&name, to), cx);
+                });
+            }
+            // With Undo on the toast, as for a favorite removed.
+            SidebarAction::RemoveFromGroup { path, group } => {
+                self.active_view().update(cx, |view, cx| {
+                    view.remove_from_folder_group(&path, &group, cx);
+                });
+            }
+            SidebarAction::OpenInPane { path, side } => {
+                self.open_in_side(path, side, window, cx);
+            }
             SidebarAction::NewGroup(path) => self.new_favorite_group(&path, window, cx),
             SidebarAction::RenameGroup(name) => self.start_group_rename(&name, window, cx),
             // With Undo on the toast, as for a favorite removed.

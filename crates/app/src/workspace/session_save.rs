@@ -241,13 +241,27 @@ impl Workspace {
         // Do not update other entities during paint; defer to the end of this cycle.
         // The workspace that keeps up with this window gets the same tabs (#1064).
         let followed = self.followed(cx);
+        let now = window_place(window);
         cx.defer(move |cx| {
             crate::session::save_tabs(id, number, snapshot, place, cx);
             if let Some((name, tabs)) = followed {
-                crate::saved_workspaces::WorkspaceStore::global(cx)
-                    .update(cx, |store, _| store.follow(&name, &tabs));
+                crate::saved_workspaces::WorkspaceStore::global(cx).update(cx, |store, _| {
+                    store.follow(&name, &tabs);
+                    store.keep_place(&name, &now);
+                });
             }
         });
+    }
+
+    /// The saved workspace that keeps up with this window keeps where it is too: it opens there
+    /// again.
+    pub(super) fn keep_window_place(&self, window: &Window, cx: &mut App) {
+        if let Some(shown) = self.saved.shown()
+            && let Some(store) = crate::saved_workspaces::WorkspaceStore::try_global(cx)
+        {
+            let (name, place) = (shown.name().to_owned(), window_place(window));
+            store.update(cx, |store, _| store.keep_place(&name, &place));
+        }
     }
 
     /// Keeps the window's position and size as it moves or is resized: in memory only, written

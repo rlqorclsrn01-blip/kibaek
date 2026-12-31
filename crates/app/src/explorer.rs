@@ -878,6 +878,8 @@ pub(crate) enum ExplorerEvent {
 pub(crate) struct PaneInfo {
     /// Two panes are drawn, this one and another.
     pub(crate) split: bool,
+    /// Two panes are drawn, and this is the first or the second from the left.
+    pub(crate) number: Option<u8>,
     /// The window has two folders beside each other: [`Self::split`], or one waiting behind this
     /// pane because the window is too narrow for both.
     pub(crate) beside: bool,
@@ -908,6 +910,7 @@ impl Default for PaneInfo {
     fn default() -> Self {
         Self {
             split: false,
+            number: None,
             beside: false,
             active: true,
             peer: None,

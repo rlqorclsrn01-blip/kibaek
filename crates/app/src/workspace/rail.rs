@@ -600,7 +600,11 @@ impl Sidebar {
                     .collect()
             },
         );
-        if editing { here } else { Self::fitting(here) }
+        if editing {
+            here
+        } else {
+            Self::fitting(here, Self::saved_windows_shown(cx))
+        }
     }
 
     /// Vertical tabs: the sidebar top row has the Arke mark, then back, forward and refresh for the
@@ -674,7 +678,9 @@ impl Sidebar {
         // Nothing left in the row but the mark (every button hidden or in the panes' bars): it
         // isn't drawn, so no empty strip stays above the sections (#937). The window is still
         // moved by the panes' bars.
-        if buttons.is_empty() && toggle.is_none() {
+        // kibaek's sidebar: the button of the saved windows.
+        let grouped = Self::saved_windows_shown(cx);
+        if buttons.is_empty() && toggle.is_none() && !grouped {
             return None;
         }
         Some(
@@ -703,19 +709,65 @@ impl Sidebar {
                         .flex_1()
                         .min_w_0(),
                 )
+                .when(grouped, |d| d.child(self.saved_windows_button(cx)))
                 .children(toggle),
         )
+    }
+
+    /// The name of the saved window this is, on a line of its own: the buttons above leave a
+    /// name no room.
+    pub(super) fn window_name(&self, cx: &App) -> Option<gpui::Div> {
+        let name = self.props.workspace_name.clone()?;
+        Self::saved_windows_shown(cx).then(|| {
+            div()
+                .debug_selector(|| "window-name".to_owned())
+                .flex_none()
+                .w(theme::sidebar_full_width())
+                .px(theme::s_16())
+                .pb(theme::s_6())
+                .truncate()
+                .text_size(theme::fs_14())
+                .font_weight(theme::FW_STRONG)
+                .child(name)
+        })
+    }
+
+    /// kibaek's sidebar has the button of the saved windows at its top.
+    fn saved_windows_shown(cx: &App) -> bool {
+        SettingsStore::try_global(cx)
+            .is_some_and(|store| store.read(cx).settings.has_folder_groups())
+    }
+
+    /// Opens the panel of the saved windows.
+    fn saved_windows_button(&self, cx: &App) -> AnyElement {
+        use super::TooltipBelowExt as _;
+        let name = t!("cmd.saved_windows").into_owned();
+        crate::components::IconButton::new("saved-windows-button", Icon::Window, name.clone())
+            .into_div()
+            .relative()
+            .child(self.windows_button.noted())
+            .when(!self.props.windows_open, |d| {
+                d.tooltip_below(crate::commands::with_key(name, "saved_windows", cx))
+            })
+            .on_click(self.on_window(|this, _: &ClickEvent, window, cx| {
+                this.toggle_windows_panel(window, cx);
+            }))
+            .into_any_element()
     }
 
     /// The buttons of the sidebar's top row a narrow sidebar has room for, beside the mark and the
     /// sidebar's own button, which they pushed out over the tabs (#985). The layout editor's goes
     /// first (it is in the menus too), then Refresh (F5), then Forward.
-    fn fitting(mut here: Vec<(crate::layout::Item, bool)>) -> Vec<(crate::layout::Item, bool)> {
+    fn fitting(
+        mut here: Vec<(crate::layout::Item, bool)>,
+        saved_windows: bool,
+    ) -> Vec<(crate::layout::Item, bool)> {
         use crate::layout::Item;
         let mark = theme::s_4() + theme::icon() + theme::s_8() + theme::s_2();
         let toggle = theme::s_2() + theme::h_ctl() + theme::s_8();
         let room = theme::sidebar_full_width() - theme::s_12() - mark - toggle;
         let button = theme::h_ctl() + theme::s_2();
+        let room = if saved_windows { room - button } else { room };
         for item in [Item::EditLayout, Item::Refresh, Item::Forward] {
             if button * here.len() as f32 <= room {
                 break;
@@ -1631,6 +1683,7 @@ impl Sidebar {
             .border_color(theme::line())
             .shadow(theme::elev_float())
             .children(self.render_brand_row(cx))
+            .children(self.window_name(cx))
             .children(
                 Self::home_sticky(cx)
                     .then(|| self.render_home_button(false, cx))

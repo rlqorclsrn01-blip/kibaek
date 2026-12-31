@@ -592,9 +592,14 @@ impl Workspace {
         let Some(shown) = self.saved.shown.as_mut() else {
             return;
         };
-        let auto = (store.read(cx).workspaces())
-            .get(&shown.name)
-            .is_some_and(|w| w.auto);
+        let saved = store.read(cx).workspaces().get(&shown.name);
+        let auto = saved.is_some_and(|w| w.auto);
+        // A window that is never moved is where it opened.
+        if saved.is_some_and(|w| w.auto && w.place.is_none()) {
+            cx.defer_in(window, |this, window, cx| {
+                this.keep_window_place(window, cx);
+            });
+        }
         if auto && !(self.tabs.iter().map(|t| t.id)).eq(shown.tabs.iter().copied()) {
             shown.tabs = self.tabs.iter().map(|t| t.id).collect();
         }
@@ -719,7 +724,8 @@ impl Workspace {
             if let Some(there) = there.flatten() {
                 come_forward(there, cx);
             } else {
-                crate::app_windows::open_saved_window(cx, &services, saved.session());
+                let (session, place) = (saved.session(), saved.place);
+                crate::app_windows::open_saved_window(cx, &services, session, place);
             }
         });
     }
@@ -886,7 +892,7 @@ fn in_other_windows(cx: &mut Context<Workspace>, mut f: impl FnMut(&mut Workspac
 }
 
 /// The window that shows the workspace `name`, but for `besides`.
-fn window_showing(
+pub(super) fn window_showing(
     name: &str,
     besides: Option<gpui::AnyWindowHandle>,
     cx: &App,

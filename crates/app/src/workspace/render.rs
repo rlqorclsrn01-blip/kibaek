@@ -14,9 +14,9 @@ use super::sidebar::SidebarAction;
 use super::tooltips::{note_drop, note_menu_open};
 use super::{
     ClearShelf, CompareFolders, DraggedTab, DuplicateTab, GoHome, OpenPalette, OpenSetupGuide,
-    OpenTerminal, OpenWorkspaces, SameFolderInOtherPane, SelectDifferences, ShelfCopyHere,
-    ShelfMoveHere, SwapPanes, ToggleSplit, ToggleSyncBrowsing, Workspace, drag_area, sidebar,
-    strip_drag_area, tabmove, tabstrip,
+    OpenTerminal, OpenWorkspaces, SameFolderInOtherPane, SavedWindows, SelectDifferences,
+    ShelfCopyHere, ShelfMoveHere, SwapPanes, ToggleSplit, ToggleSyncBrowsing, Workspace, drag_area,
+    sidebar, strip_drag_area, tabmove, tabstrip,
 };
 use crate::a11y::A11yExt as _;
 use crate::settings::SettingsStore;
@@ -220,6 +220,9 @@ impl Render for Workspace {
             .on_action(cx.listener(|this, _: &OpenWorkspaces, window, cx| {
                 this.open_workspaces(window, cx);
             }))
+            .on_action(cx.listener(|this, _: &SavedWindows, window, cx| {
+                this.toggle_windows_panel(window, cx);
+            }))
             .on_action(cx.listener(Self::toggle_takeover))
             .on_action(|_: &super::Quit, _, cx| crate::tray::quit(cx))
             .on_action(cx.listener(|this, _: &OpenSetupGuide, window, cx| {
@@ -377,6 +380,7 @@ impl Render for Workspace {
             .children(self.dialogs.net())
             .children(self.dialogs.archive_password())
             .children(self.saved.card())
+            .children(self.windows_panel.as_ref().map(|(panel, _)| panel.clone()))
             .children(self.palette.open.as_ref().map(|(palette, _)| {
                 // Ctrl+T: clicking the backdrop closes it.
                 let veil = div()

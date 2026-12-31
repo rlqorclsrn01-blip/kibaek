@@ -153,11 +153,12 @@ fn file_insert(window: &Window, cx: &App) -> Option<(PinSlot, Option<Mark>)> {
         LIST if at == Insert::Here => return whole(PinSlot::List(ix)),
         TILES => PinArea::Tiles,
         LIST => PinArea::List,
-        // A group takes them as a whole: its block lights up, no line.
+        // A group of favorites takes them as a whole: its block lights up, no line. A folder
+        // group's rows are places of their own, on either side of them.
         list => {
             return whole(PinSlot::Group {
                 group: usize::try_from(list - GROUPS).ok()?,
-                at: ix,
+                at: ix.saturating_add(usize::from(at == Insert::After)),
             });
         }
     };
