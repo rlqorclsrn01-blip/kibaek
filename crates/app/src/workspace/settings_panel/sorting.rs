@@ -323,7 +323,7 @@ pub(super) fn dates(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement 
             "dates",
             &dates_options(),
             p.s.date_style(),
-            |st, v| st.set_date_style(v),
+            crate::settings::Settings::set_date_style,
             p.ui,
         ),
     )

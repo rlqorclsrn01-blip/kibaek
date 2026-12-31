@@ -83,6 +83,7 @@ mod uninstall_page;
 pub(crate) mod update_page;
 mod welcome;
 pub(crate) mod whats_new_page;
+mod windows_panel;
 mod workspace_card;
 pub(crate) use follow_rename::{
     Renames, folder_gone_everywhere, follow_own_renames, follow_rename_everywhere,
@@ -144,6 +145,8 @@ actions!(
         SelectDifferences,
         /// The list of the saved workspaces.
         OpenWorkspaces,
+        /// The panel of the windows prepared ahead, and for a new one (`windows_panel.rs`).
+        SavedWindows,
         /// Collapses the sidebar to a column of icons, or expands it (Ctrl+B, #91).
         ToggleSidebar,
         /// The welcome page (`workspace/welcome.rs`), again, in a tab of its own.
@@ -173,6 +176,7 @@ pub(crate) fn bind_keys(cx: &mut App) {
     uninstall_page::bind_keys(cx);
     crate::net_dialog::bind_keys(cx);
     workspace_card::bind_keys(cx);
+    windows_panel::bind_keys(cx);
     crate::archive_password::bind_keys(cx);
     crate::recycle_bin::bind_keys(cx);
     crate::home::bind_keys(cx);
@@ -449,6 +453,8 @@ pub(crate) struct Workspace {
     dialogs: dialogs::Dialogs,
     /// The card of a workspace and the saved one this window shows (`saved.rs` keeps it).
     saved: saved::Saved,
+    /// The "New window" panel, while it is open.
+    windows_panel: Option<(Entity<windows_panel::WindowsPanel>, Subscription)>,
     /// The pages open in this window's tabs: Home, Settings, Recycle Bin, What's new
     /// (`pages.rs` keeps them).
     pages: pages::Pages,
@@ -704,7 +710,17 @@ impl Workspace {
                 this.focus_active(window, cx);
             }
             Self::remember_bounds(window, cx);
+            this.keep_window_place(window, cx);
         });
+        // The saved window keeps the last of it, what only the window knows (the folders expanded)
+        // included.
+        cx.on_release(|this, cx| {
+            if let Some((name, tabs)) = this.followed(cx) {
+                crate::saved_workspaces::WorkspaceStore::global(cx)
+                    .update(cx, |store, _| store.keep_closed(&name, &tabs));
+            }
+        })
+        .detach();
         // The sidebar's state is its own; what it asks of the window comes as events.
         let this_ws = cx.entity().downgrade();
         let sidebar = cx.new(|cx| sidebar::Sidebar::new(this_ws, cx));
@@ -728,6 +744,7 @@ impl Workspace {
             palette: PaletteOverlay::default(),
             dialogs: dialogs::Dialogs::default(),
             saved: saved::Saved::new(),
+            windows_panel: None,
             pages: pages::Pages::default(),
             startup: if start_default {
                 Startup::Default

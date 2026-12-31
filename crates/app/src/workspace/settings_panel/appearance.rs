@@ -326,7 +326,7 @@ pub(super) fn density(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElemen
             "density",
             &density_options(),
             p.s.row_height(),
-            |st, v| st.set_row_height(v),
+            crate::settings::Settings::set_row_height,
             p.ui,
         ),
     )

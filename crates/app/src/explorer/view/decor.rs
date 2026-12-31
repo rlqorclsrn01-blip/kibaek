@@ -609,14 +609,14 @@ impl Decoration {
     /// Explorer has it: the cloud state, else the first mark another program puts on it. A link's
     /// arrow is in that corner, so a link has it in the other one. Hover names it.
     fn sync_mark(&self, side: Pixels) -> Option<Stateful<Div>> {
-        let size = (side * 0.3).clamp(theme::scaled_px(10.), theme::s_20());
+        let across = (side * 0.3).clamp(theme::scaled_px(10.), theme::s_20());
         let (tip, picture) = if let Some((icon, color, tip)) = self.cloud_badge() {
             // On a plate of the list's own color: the drawing is a thin line, over any icon.
             let picture = div()
-                .size(size)
+                .size(across)
                 .rounded(theme::R_FULL)
                 .bg(theme::paper())
-                .child(svg().path(icon.path()).size(size).text_color(color))
+                .child(svg().path(icon.path()).size(across).text_color(color))
                 .into_any_element();
             (SharedString::from(tip.into_owned()), picture)
         } else {
@@ -624,7 +624,7 @@ impl Decoration {
             #[cfg(test)]
             self.drew(format!("marked by {}", mark.program));
             let picture = img(Arc::clone(&mark.picture))
-                .size(size)
+                .size(across)
                 .object_fit(ObjectFit::Contain)
                 .into_any_element();
             (mark.program.clone(), picture)
@@ -634,7 +634,7 @@ impl Decoration {
             .debug_selector(|| "sync-mark".to_owned())
             .absolute()
             .bottom(-theme::scaled_px(1.))
-            .size(size)
+            .size(across)
             .tooltip(crate::workspace::tooltip(tip))
             .child(picture);
         Some(if self.link || self.shortcut {

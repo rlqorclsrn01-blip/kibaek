@@ -222,7 +222,9 @@ impl Sidebar {
         let ungrouped = groups.first().map_or(pinned.len(), |g| g.rows.start);
         // Collapsed, Favorites keeps only its heading: the tiles go with the list (#648). While a
         // favorite is renamed it is drawn open, so the box shows (Rename from Home, #795).
-        let collapsed = settings.is_collapsed(SidebarSection::Favorites) && !renaming;
+        // With the folder groups there is no heading: the tiles are always there.
+        let grouped = settings.has_folder_groups();
+        let collapsed = settings.is_collapsed(SidebarSection::Favorites) && !renaming && !grouped;
         // Hidden (#323, #463): Favorites takes its tiles and its list with it; hiding Home only
         // removes the Home row. The Recycle Bin and the Shelf are sections of their own (#1026).
         let list_hidden = settings.is_hidden(SidebarSection::Favorites);
@@ -236,6 +238,7 @@ impl Sidebar {
         // gap drawn like the block. A list entry dragged up onto the tiles shows nothing here:
         // the list only closes its gap.
         let tile_dragged = !list_hidden
+            && !grouped
             && self.favorite_drag.pin_dragging
             && cx.has_active_drag()
             && self.favorite_drag.is_tile_now()
@@ -243,7 +246,7 @@ impl Sidebar {
         // Nothing to head (no tile, no row, nothing dragged to the list): no heading, and no
         // placeholder text. "Add to favorites" makes it appear.
         let listed = !pinned.is_empty() || !groups.is_empty();
-        let heading = !list_hidden && (!favorites.is_empty() || listed || tile_dragged);
+        let heading = !grouped && !list_hidden && (!favorites.is_empty() || listed || tile_dragged);
         // Collapsed to its heading: the tiles and the list under it are not drawn.
         let folded = heading && collapsed;
         // The current folder is a favorite on show: its own row or tile is the selected one (#424).
@@ -864,8 +867,16 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         let settings = &SettingsStore::global(cx).read(cx).settings;
-        if let Some(ix) = settings.group_named(name) {
-            let name = settings.favorite_groups[ix].name.clone();
+        let (ix, groups) = if settings.has_folder_groups() {
+            (
+                settings.folder_group_named(name),
+                settings.groups_of_folders(),
+            )
+        } else {
+            (settings.group_named(name), &*settings.favorite_groups)
+        };
+        if let Some(ix) = ix {
+            let name = groups[ix].name.clone();
             self.start_rename(Renamed::Group(name.clone()), name, window, cx);
         }
     }

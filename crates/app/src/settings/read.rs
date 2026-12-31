@@ -243,7 +243,7 @@ settings! {
         home_hidden home_folded
         menu_hidden menu_order menu_layout menu_pinned recent_commands open_with_extra;
     unset_or_lists:
-        favorites quick_access_seen sidebar_foot;
+        favorites folder_groups quick_access_seen sidebar_foot;
     sections:
         collapsed_sections hidden_sections;
     commands:

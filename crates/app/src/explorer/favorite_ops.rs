@@ -72,6 +72,14 @@ impl Explorer {
     /// Takes the group of favorites called `name` apart (#1272): its favorites stay, in none. With
     /// Undo on the toast, as for a favorite removed.
     pub(crate) fn remove_favorite_group(&mut self, name: &str, cx: &mut Context<Self>) {
+        if SettingsStore::global(cx)
+            .read(cx)
+            .settings
+            .has_folder_groups()
+        {
+            self.remove_folder_group(name, cx);
+            return;
+        }
         let mut removed = None;
         SettingsStore::global(cx).update(cx, |s, cx| {
             s.update(|st| removed = st.remove_favorite_group(name), cx);
@@ -79,6 +87,41 @@ impl Explorer {
         if let Some(removed) = removed {
             let text = t!("sidebar.group_removed", name = name).into_owned();
             let undo = move |st: &mut Settings| st.put_back_favorite_group(&removed);
+            self.offer_settings_undo(text, undo, cx);
+        }
+    }
+
+    /// The same for a folder group: its rows go with it, the folders stay on the disk.
+    fn remove_folder_group(&mut self, name: &str, cx: &mut Context<Self>) {
+        let mut taken = None;
+        SettingsStore::global(cx).update(cx, |s, cx| {
+            s.update(|st| taken = st.remove_folder_group(name), cx);
+        });
+        if let Some(taken) = taken {
+            let text = t!("sidebar.folder_group_removed", name = name).into_owned();
+            self.offer_settings_undo(text, move |st| st.put_back_folder_group(&taken), cx);
+        }
+    }
+
+    /// Takes the row of `path` out of the folder group called `group`, with Undo on the toast.
+    pub(crate) fn remove_from_folder_group(
+        &mut self,
+        path: &Path,
+        group: &str,
+        cx: &mut Context<Self>,
+    ) {
+        let mut was = None;
+        SettingsStore::global(cx).update(cx, |s, cx| {
+            s.update(|st| was = st.take_from_folder_group(group, path), cx);
+        });
+        if let Some(at) = was {
+            let text = t!("sidebar.folder_taken_out", name = group).into_owned();
+            let (path, group) = (path.to_path_buf(), group.to_owned());
+            let undo = move |st: &mut Settings| {
+                if let Some(ix) = st.folder_group_named(&group) {
+                    st.add_to_folder_group(ix, at, std::slice::from_ref(&path));
+                }
+            };
             self.offer_settings_undo(text, undo, cx);
         }
     }

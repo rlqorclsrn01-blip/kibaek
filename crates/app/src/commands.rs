@@ -318,6 +318,12 @@ pub(crate) static COMMANDS: &[Command] = &[
         crate::workspace::OpenWorkspaces
     ),
     command!(
+        "saved_windows",
+        WORKSPACE,
+        ["ctrl-alt-shift-n"],
+        crate::workspace::SavedWindows
+    ),
+    command!(
         "open_settings",
         WORKSPACE,
         ["ctrl-,"],
@@ -680,6 +686,7 @@ const MOVES_FOCUS: &[&str] = &[
     "command_palette",
     "go_to_folder",
     "open_workspaces",
+    "saved_windows",
     "open_settings",
     "edit_layout",
     "focus_next_region",

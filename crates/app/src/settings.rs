@@ -29,6 +29,7 @@ use crate::session_state::SessionKeeper;
 mod export;
 mod favorites;
 mod file;
+mod folder_groups;
 mod groups;
 mod migrate;
 mod read;
@@ -80,7 +81,8 @@ pub(crate) struct KnownPins {
 pub(crate) enum PinSlot {
     Tile(usize),
     List(usize),
-    /// Place `at` in group `group` (`Settings::favorite_groups`).
+    /// Place `at` in group `group`: of `Settings::folder_groups` while they are on, else of
+    /// `Settings::favorite_groups`.
     Group {
         group: usize,
         at: usize,
@@ -1064,6 +1066,11 @@ pub(crate) struct Settings {
     /// versions show their favorites in the list.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) favorite_groups: Vec<FavoriteGroup>,
+    /// kibaek's groups of folders under the drives (`settings/folder_groups.rs`), in order. The
+    /// program turns them on as it starts ([`SettingsStore::merge_loaded`]); `None`: the sidebar
+    /// is as Arke has it, with the favorites' list and its groups, as most tests of it expect.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) folder_groups: Option<Vec<FavoriteGroup>>,
     /// Favorites that are files (#348, #375), in `pinned` with the folders: their rows open the
     /// file instead of listing a folder, and they stay in the list, off the tiles. Kept apart so
     /// the sidebar never asks the disk which favorite is a file.
@@ -1558,6 +1565,7 @@ impl Default for Settings {
             favorite_icons: std::collections::BTreeMap::new(),
             favorite_files: Vec::new(),
             favorite_groups: Vec::new(),
+            folder_groups: None,
             theme: ThemeMode::default(),
             accent: Accent::default(),
             tint: Tint::default(),
@@ -2028,6 +2036,10 @@ impl SettingsStore {
         // What this start found out about RedirectionGuard, written like any change.
         loaded.redirection_guard_by_policy =
             crate::platform::sys::remembered_redirection_policy(loaded.redirection_guard_by_policy);
+        // Not in tests: those of the sidebar as Arke has it read files too.
+        if !cfg!(test) {
+            loaded.start_folder_groups(&t!("sidebar.group_of_list"));
+        }
         let merged = loaded != file;
         self.settings = loaded;
         cx.notify();

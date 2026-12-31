@@ -679,6 +679,7 @@ impl Explorer {
             .h(theme::h_ctx())
             .pl(theme::s_8())
             .pr(theme::s_12())
+            .children(self.pane_number(cx))
             .child(up)
             .child(
                 div()
@@ -700,6 +701,36 @@ impl Explorer {
             .child(super::view::buttons::vertical_divider())
             .child(view)
             .into_any_element()
+    }
+
+    /// kibaek: which pane this is, "1" or "2", as the buttons of a folder in the sidebar's groups
+    /// name them.
+    fn pane_number(&self, cx: &gpui::App) -> Option<gpui::Div> {
+        let side = self.pane.number?;
+        let grouped = crate::settings::SettingsStore::try_global(cx)?
+            .read(cx)
+            .settings
+            .has_folder_groups();
+        grouped.then(|| {
+            let badge = div()
+                .debug_selector(move || format!("pane-number-{side}"))
+                .flex_none()
+                .size(theme::s_20())
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(theme::r_4())
+                .text_size(theme::fs_12());
+            if self.pane.active {
+                badge.bg(theme::signal()).text_color(theme::on_signal())
+            } else {
+                badge
+                    .border_1()
+                    .border_color(theme::line_strong())
+                    .text_color(theme::text_muted())
+            }
+            .child(side.to_string())
+        })
     }
 
     /// The Home page's first row (#479), drawn by the workspace over this pane: the pane row's Up

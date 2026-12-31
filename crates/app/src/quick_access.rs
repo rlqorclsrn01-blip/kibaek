@@ -89,6 +89,14 @@ pub(crate) fn sync(settings: &mut Settings, windows_pinned: &[PathBuf], places: 
         settings.quick_access_seen = Some(windows_pinned.to_vec());
         return true;
     }
+    // With the folder groups the sidebar has only what the user put there.
+    if settings.has_folder_groups() {
+        let new = settings.quick_access_seen.as_deref() != Some(windows_pinned);
+        if new {
+            settings.quick_access_seen = Some(windows_pinned.to_vec());
+        }
+        return new;
+    }
     let seen: HashSet<String> = settings
         .quick_access_seen
         .iter()
