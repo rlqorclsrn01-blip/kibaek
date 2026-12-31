@@ -1,0 +1,59 @@
+# Builds arke.exe (x64) for personal use. Runs by hand only (Actions > build exe > Run workflow):
+# Windows minutes of a private repository count against the account's free quota.
+# No ARKE_* build settings, so it is a dev build and never updates itself to the official release.
+name: build exe
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-exe
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: my-build
+          workspaces: ". -> target/dist"
+      # Thin LTO, as in upstream's perf.yml: a slightly bigger exe for about half the build time.
+      - name: build arke.exe
+        env:
+          CARGO_TARGET_DIR: target/dist
+          CARGO_PROFILE_RELEASE_LTO: thin
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+        run: cargo build --locked --release -p arke-app --bin arke
+      # The file named `portable` keeps the settings in a data folder next to the exe.
+      - name: collect
+        shell: bash
+        run: |
+          mkdir -p out/my-arke
+          cp target/dist/release/arke.exe LICENSE NOTICE out/my-arke/
+          touch out/my-arke/portable
+          ls -l out/my-arke
+          sha256sum out/my-arke/arke.exe
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: my-arke
+          path: out/
+          if-no-files-found: error
+          retention-days: 14
+      - name: starts and stays open
+        shell: pwsh
+        run: |
+          Copy-Item out/my-arke "$env:RUNNER_TEMP/try" -Recurse
+          $p = Start-Process "$env:RUNNER_TEMP/try/arke.exe" -PassThru
+          Start-Sleep -Seconds 15
+          $p.Refresh()
+          if ($p.HasExited) { throw "arke.exe closed with exit code $($p.ExitCode)" }
+          "Running, window title: '$($p.MainWindowTitle)', handle: $($p.MainWindowHandle)"
+          Stop-Process -Id $p.Id -Force
