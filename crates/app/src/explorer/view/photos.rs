@@ -408,6 +408,7 @@ impl Explorer {
             None => icon_body(decor.visual(entry, icon, icon, scale), theme::s_20()),
         };
         let arrow = picture.and_then(|_| decor.arrow_on_picture(icon));
+        let synced = picture.and_then(|_| decor.sync_on_picture(icon));
         // A picture's name shows when hovered (or always while it is renamed); anything else's
         // under its icon.
         let renaming = rename.is_some();
@@ -457,6 +458,7 @@ impl Explorer {
             .map(|tile| decor.dress(tile))
             .child(body)
             .children(arrow)
+            .children(synced)
             .child(selection_layer(state, radius, &group))
             .child(
                 div()

@@ -740,7 +740,10 @@ impl Explorer {
             Choice::Layout(ViewMode::List) => self.view_list(&super::ViewList, window, cx),
             // The arrows move it.
             Choice::IconSize => {}
-            Choice::Density(density) => change(cx, |s| s.density = density),
+            Choice::Density(density) => change(cx, |s| {
+                s.density = density;
+                s.row_height = None;
+            }),
             Choice::Switch(switch) => self.flip_view_switch(switch, cx),
         }
     }

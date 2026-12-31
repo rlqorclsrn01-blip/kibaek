@@ -1696,7 +1696,7 @@ impl Explorer {
             .child(Self::location_cell(ix, &hit.rel, location, cx))
             .child(
                 modified_cell(
-                    self.age_days(entry.modified),
+                    self.age(entry.modified),
                     self.date_text(entry.modified, true),
                     crate::prefs::modified_width(),
                 )

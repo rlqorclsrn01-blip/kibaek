@@ -1916,11 +1916,7 @@ impl RecycleBin {
     /// When `item` was deleted, as dates are shown: in full, or short.
     fn deleted_text(&self, item: &BinItem, full: bool) -> String {
         item.deleted.map_or_else(String::new, |time| {
-            if full {
-                self.shell.format_time(time)
-            } else {
-                self.shell.format_time_short(time)
-            }
+            crate::prefs::date_text(self.shell.as_ref(), time, full)
         })
     }
 

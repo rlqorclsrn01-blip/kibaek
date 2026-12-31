@@ -120,6 +120,26 @@ impl Settings {
         self.network_thumbnails = true;
     }
 
+    /// A file of the first kibaek, which has the age badges but not yet the fixed date format,
+    /// takes over the defaults that came with it once: the columns Name, Extension, Modified and
+    /// Size, wide enough for the badge, and rows between compact and standard. Not a numbered
+    /// step: those are Arke's.
+    pub(super) fn migrate_first_kibaek(&mut self, bytes: &[u8]) {
+        let Ok(serde_json::Value::Object(file)) = serde_json::from_slice(bytes) else {
+            return;
+        };
+        if !file.contains_key("age_badges") || file.contains_key("iso_dates") {
+            return;
+        }
+        self.show_modified = true;
+        self.show_size = true;
+        self.show_extension = true;
+        self.show_type = false;
+        self.column_order.clear();
+        self.column_widths.set(crate::prefs::Col::Modified, None);
+        self.set_row_height(26);
+    }
+
     /// "Open folders from other apps in a tab" (`open_external_in_tab`, before 0.7) became single
     /// window mode: a file that has only the old switch keeps its choice. The old key is read here
     /// rather than as an alias, which would fail the whole file (and so fall back to the defaults)

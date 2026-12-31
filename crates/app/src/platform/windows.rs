@@ -1585,6 +1585,10 @@ impl Shell for WinShell {
         format_local_time(time, true).unwrap_or_default()
     }
 
+    fn format_time_iso(&self, time: SystemTime) -> String {
+        local_time(time).map_or_default(|local| iso_time(&local))
+    }
+
     fn format_time_short(&self, time: SystemTime) -> String {
         let (Some(then), Some(now)) = (local_time(time), local_time(SystemTime::now())) else {
             return String::new();

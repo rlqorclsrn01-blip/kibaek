@@ -27,7 +27,7 @@ use crate::a11y::A11yExt as _;
 use crate::assets::Icon;
 use crate::keynav::KeyStop as _;
 use crate::settings::{
-    Accent, DarkShade, Density, FileIcons, Material, Settings, SettingsStore, ThemeMode, Tint,
+    Accent, DarkShade, FileIcons, Material, Settings, SettingsStore, ThemeMode, Tint,
 };
 use crate::text_input::{InputEvent, TextInput};
 use crate::theme;
@@ -306,13 +306,17 @@ pub(super) fn ui_scale(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyEleme
     )
 }
 
-/// How tightly the list's rows are packed.
-pub(super) fn density_options() -> [(Density, Cow<'static, str>); 3] {
-    [
-        (Density::Compact, t!("density.compact")),
-        (Density::Standard, t!("density.standard")),
-        (Density::Comfortable, t!("density.comfortable")),
-    ]
+/// How tall the list's rows are, px at 100 %; those of a density have its name too.
+pub(super) fn density_options() -> [(u8, Cow<'static, str>); 14] {
+    [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 32, 34, 36, 40].map(|px| {
+        let name = match px {
+            21 => t!("density.compact"),
+            32 => t!("density.standard"),
+            40 => t!("density.comfortable"),
+            _ => return (px, Cow::Owned(format!("{px} px"))),
+        };
+        (px, Cow::Owned(format!("{px} px · {name}")))
+    })
 }
 
 pub(super) fn density(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
@@ -321,8 +325,8 @@ pub(super) fn density(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElemen
         choice(
             "density",
             &density_options(),
-            p.s.density,
-            |st, v| st.density = v,
+            p.s.row_height(),
+            |st, v| st.set_row_height(v),
             p.ui,
         ),
     )

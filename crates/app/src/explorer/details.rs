@@ -544,15 +544,20 @@ impl Explorer {
             .text(time, full, self.services.shell.as_ref())
     }
 
-    /// Whole days since `time`, for its age badge; `None` without a time or with badges off.
-    pub(super) fn age_days(&self, time: Option<SystemTime>) -> Option<i64> {
+    /// How long ago `time` was, for its age badge; `None` without a time, for one still to come,
+    /// or with badges off.
+    pub(super) fn age(&self, time: Option<SystemTime>) -> Option<Age> {
         let time = time.filter(|_| crate::prefs::age_badges())?;
         let today = self
             .details
             .dates
             .borrow_mut()
             .today(self.services.shell.as_ref());
-        Some(today.days_since(time))
+        let minutes = SystemTime::now().duration_since(time).ok()?.as_secs() / 60;
+        Some(Age {
+            minutes: i64::try_from(minutes).ok()?,
+            days: today.days_since(time),
+        })
     }
 
     /// Widths of `col`'s cells in the Details rows on screen, measured with `text_w`.
@@ -702,7 +707,7 @@ impl Explorer {
                 match col {
                     Col::Modified => {
                         let text = self.date_text(entry.modified, crate::prefs::full_dates());
-                        modified_cell(self.age_days(entry.modified), text, width).into_any_element()
+                        modified_cell(self.age(entry.modified), text, width).into_any_element()
                     }
                     Col::Created => {
                         let text = self.date_text(entry.created, crate::prefs::full_dates());
@@ -905,6 +910,26 @@ impl Default for DateTexts {
     }
 }
 
+/// How long ago an item changed ([`Explorer::age`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Age {
+    pub(super) minutes: i64,
+    /// Local days: 1 for yesterday.
+    pub(super) days: i64,
+}
+
+impl Age {
+    /// As its badge says it: minutes, hours within a day, then days, and years from the first.
+    pub(super) fn text(self) -> std::borrow::Cow<'static, str> {
+        match self.minutes {
+            m @ ..60 => t!("cell.age_minutes", count = m),
+            m @ ..1_440 => t!("cell.age_hours", count = m / 60),
+            _ if self.days < 365 => t!("cell.age_days", count = self.days),
+            _ => t!("cell.age_years", count = self.days / 365),
+        }
+    }
+}
+
 /// The minute (UTC, since 1970) it is now.
 fn this_minute() -> u64 {
     SystemTime::now()
@@ -946,11 +971,7 @@ impl DateTexts {
         if let Some(text) = self.texts.get(&(time, full)) {
             return text.clone();
         }
-        let text = SharedString::from(if full {
-            shell.format_time(time)
-        } else {
-            shell.format_time_short(time)
-        });
+        let text = SharedString::from(crate::prefs::date_text(shell, time, full));
         self.texts.insert((time, full), text.clone());
         text
     }

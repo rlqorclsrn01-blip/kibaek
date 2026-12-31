@@ -82,6 +82,7 @@ pub(crate) fn apply_theme(window: &mut Window, cx: &mut App) {
     theme::set_scale(look.ui_scale);
     theme::set_sidebar_base(look.sidebar_width);
     theme::set_density(look.density);
+    theme::set_row_height(look.row_height);
     theme::set_backdrop(look.background_image.clone().map(|path| {
         (
             path,

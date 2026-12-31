@@ -21,6 +21,7 @@ use gpui::{
     Window, anchored, deferred, div, img, prelude::*, px, svg,
 };
 
+use super::super::details::Age;
 use super::super::told_highlight;
 use crate::a11y::A11yExt as _;
 use crate::assets::Icon;
@@ -852,33 +853,40 @@ pub(crate) fn date_cell(text: SharedString, width: Pixels) -> gpui::Div {
 /// ("3d"). `days` is `None` with the badges off; a date that gets no badge keeps its place, so the
 /// dates stay in line.
 pub(in crate::explorer) fn modified_cell(
-    days: Option<i64>,
+    age: Option<Age>,
     text: SharedString,
     width: Pixels,
 ) -> gpui::Div {
-    let Some(days) = days else {
+    if !crate::prefs::age_badges() {
         return date_cell(text, width);
-    };
+    }
+    // The room stays without a badge, so the dates line up.
     let badge = div()
         .flex_none()
         .w(crate::prefs::age_badge_width())
+        .h_full()
+        .py(theme::scaled_px(1.))
         .mr(theme::s_8())
-        .when_some(theme::age_badge(days), |d, (fill, ink)| {
-            d.debug_selector(move || format!("age-badge-{days}"))
-                .px(theme::s_4())
-                .rounded(theme::r_4())
+        .children(age.map(|age| {
+            let (fill, ink) = theme::age_badge(age.minutes);
+            div()
+                .debug_selector(move || format!("age-badge-{}", age.days))
+                .size_full()
+                .flex()
+                .items_center()
+                .justify_end()
+                .px(theme::s_6())
                 .bg(fill)
                 .text_color(ink)
-                .text_right()
-                .truncate()
-                .child(SharedString::from(if days == 0 {
-                    t!("group.today").into_owned()
-                } else {
-                    t!("cell.age_days", count = days).into_owned()
-                }))
-        });
+                .child(
+                    div()
+                        .truncate()
+                        .child(SharedString::from(age.text().into_owned())),
+                )
+        }));
     div()
         .w(width)
+        .h_full()
         .flex_none()
         .flex()
         .items_center()

@@ -569,10 +569,15 @@ fn density_block(density: Density, marks: [Mark; 3]) -> AnyElement {
                 format!("vo-density-{}", value as usize),
                 label,
             ),
-            value == density,
+            value == density && theme::own_row_height().is_none(),
             mark,
             segment_h(),
-            move |_, _, cx| set(cx, |st| st.density = value),
+            move |_, _, cx| {
+                set(cx, |st| {
+                    st.density = value;
+                    st.row_height = None;
+                });
+            },
         )
     };
     div()

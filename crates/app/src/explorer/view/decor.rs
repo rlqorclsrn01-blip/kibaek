@@ -219,12 +219,14 @@ impl Explorer {
     /// How many states `entry` of the folder shown has after its name
     /// ([`Decoration::state_badges`]), `in_cloud` when the folder is in a sync root.
     pub(super) fn states_of(&self, entry: &Entry, in_cloud: bool) -> usize {
-        let clouded = entry.cloud_status(in_cloud, None).is_some() || self.is_locked(&entry.name);
-        usize::from(clouded)
+        let clouded = entry.cloud_status(in_cloud, None).is_some();
+        let programs = self
+            .program_marks
+            .count(&entry.name, self.version_marks.marks(&entry.name));
+        // One of them is on the icon ([`Decoration::sync_mark`]).
+        usize::from(self.is_locked(&entry.name))
             + usize::from(self.version_marks.of(&entry.name).is_some())
-            + self
-                .program_marks
-                .count(&entry.name, self.version_marks.marks(&entry.name))
+            + programs.saturating_sub(usize::from(!clouded))
     }
 
     /// What [`Self::states_of`] an item comes from, besides the listing: another number once an
@@ -579,7 +581,67 @@ impl Decoration {
         } else {
             visual
         };
-        with_app_badge(visual, self.app.clone(), icon)
+        let visual = with_app_badge(visual, self.app.clone(), icon);
+        match self.sync_mark(side) {
+            Some(mark) => div()
+                .relative()
+                .flex_none()
+                .child(visual)
+                .child(mark)
+                .into_any_element(),
+            None => visual,
+        }
+    }
+
+    /// The item's sync state over a picture that fills its tile, as big as on an icon `icon` wide.
+    pub(super) fn sync_on_picture(&self, icon: Pixels) -> Option<Div> {
+        self.sync_mark(icon).map(|mark| {
+            div()
+                .absolute()
+                .left(theme::s_6())
+                .right(theme::s_6())
+                .bottom(theme::s_6())
+                .child(mark)
+        })
+    }
+
+    /// The item's sync state, small in the bottom-left corner of its icon `side` wide, as File
+    /// Explorer has it: the cloud state, else the first mark another program puts on it. A link's
+    /// arrow is in that corner, so a link has it in the other one. Hover names it.
+    fn sync_mark(&self, side: Pixels) -> Option<Stateful<Div>> {
+        let size = (side * 0.3).clamp(theme::scaled_px(10.), theme::s_20());
+        let (tip, picture) = if let Some((icon, color, tip)) = self.cloud_badge() {
+            // On a plate of the list's own color: the drawing is a thin line, over any icon.
+            let picture = div()
+                .size(size)
+                .rounded(theme::R_FULL)
+                .bg(theme::paper())
+                .child(svg().path(icon.path()).size(size).text_color(color))
+                .into_any_element();
+            (SharedString::from(tip.into_owned()), picture)
+        } else {
+            let mark = self.programs.first()?;
+            #[cfg(test)]
+            self.drew(format!("marked by {}", mark.program));
+            let picture = img(Arc::clone(&mark.picture))
+                .size(size)
+                .object_fit(ObjectFit::Contain)
+                .into_any_element();
+            (mark.program.clone(), picture)
+        };
+        let at = div()
+            .id(SharedString::from(format!("sync-mark-{}", self.name)))
+            .debug_selector(|| "sync-mark".to_owned())
+            .absolute()
+            .bottom(-theme::scaled_px(1.))
+            .size(size)
+            .tooltip(crate::workspace::tooltip(tip))
+            .child(picture);
+        Some(if self.link || self.shortcut {
+            at.right(-theme::scaled_px(2.))
+        } else {
+            at.left(-theme::scaled_px(2.))
+        })
     }
 
     /// Whether the item is a shortcut that shows its target's thumbnail (#1660) rather than its own
@@ -606,27 +668,29 @@ impl Decoration {
         }
     }
 
-    /// The cloud state after the name, like Explorer: a cloud for online-only; inside sync roots a
-    /// check for local files, a filled one for "Always keep on this device", arrows while syncing
-    /// and a warning for files that aren't synced. In an archive, which is in no cloud, a lock for
-    /// what needs the password.
-    fn cloud_badge(&self) -> Option<Badge> {
-        use CloudStatus as S;
-        Some(if self.locked {
+    /// In an archive, a lock after the name for what needs the password.
+    fn lock_badge(&self) -> Option<Badge> {
+        self.locked.then(|| {
             #[cfg(test)]
             self.drew("locked");
             (Icon::Lock, theme::text_subtle(), t!("archive.locked"))
-        } else {
-            let status = self.cloud?;
-            #[cfg(test)]
-            self.drew(format!("cloud: {status:?}"));
-            match status {
-                S::OnlineOnly => (Icon::Cloud, theme::text_subtle(), t!("cloud.online_only")),
-                S::Local => (Icon::CloudLocal, theme::synced(), t!("cloud.local")),
-                S::Pinned => (Icon::CloudPinned, theme::synced(), t!("cloud.pinned")),
-                S::Syncing => (Icon::CloudSyncing, theme::syncing(), t!("cloud.syncing")),
-                S::NotSynced => (Icon::CloudError, theme::danger(), t!("cloud.not_synced")),
-            }
+        })
+    }
+
+    /// The cloud state, like Explorer: a cloud for online-only; inside sync roots a check for
+    /// local files, a filled one for "Always keep on this device", arrows while syncing and a
+    /// warning for files that aren't synced.
+    fn cloud_badge(&self) -> Option<Badge> {
+        use CloudStatus as S;
+        let status = self.cloud?;
+        #[cfg(test)]
+        self.drew(format!("cloud: {status:?}"));
+        Some(match status {
+            S::OnlineOnly => (Icon::Cloud, theme::text_subtle(), t!("cloud.online_only")),
+            S::Local => (Icon::CloudLocal, theme::synced(), t!("cloud.local")),
+            S::Pinned => (Icon::CloudPinned, theme::synced(), t!("cloud.pinned")),
+            S::Syncing => (Icon::CloudSyncing, theme::syncing(), t!("cloud.syncing")),
+            S::NotSynced => (Icon::CloudError, theme::danger(), t!("cloud.not_synced")),
         })
     }
 
@@ -648,11 +712,11 @@ impl Decoration {
         Some((icon, color, version_words(status)))
     }
 
-    /// The item's states after its name: with version control, in the cloud, then what other
-    /// programs mark it with. Hover names each; of a program's, whose it is, as only the picture
-    /// is known.
+    /// The item's states after its name: with version control, locked, then what other programs
+    /// mark it with besides the one on its icon ([`Self::sync_mark`]). Hover names each; of a
+    /// program's, whose it is, as only the picture is known.
     pub(super) fn state_badges(&self, ix: usize) -> impl Iterator<Item = Stateful<Div>> + use<> {
-        let own = [self.version_badge(), self.cloud_badge()]
+        let own = [self.version_badge(), self.lock_badge()]
             .into_iter()
             .flatten()
             .map(|(icon, color, tip)| {
@@ -665,7 +729,8 @@ impl Decoration {
                     picture.into_any_element(),
                 )
             });
-        let programs = self.programs.iter().map(|mark| {
+        let on_icon = usize::from(self.cloud.is_none());
+        let programs = self.programs.iter().skip(on_icon).map(|mark| {
             #[cfg(test)]
             self.drew(format!("marked by {}", mark.program));
             let picture = img(Arc::clone(&mark.picture))

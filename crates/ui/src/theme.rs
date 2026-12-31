@@ -481,6 +481,26 @@ pub fn set_density(density: Density) -> bool {
     true
 }
 
+/// A row height of the user's own (px at 100%), 0 for the density's.
+static ROW_H: AtomicU32 = AtomicU32::new(0);
+
+/// Sets the list's row height, `None` for the density's.
+pub fn set_row_height(px: Option<u8>) {
+    let px = px.map_or(0, u32::from);
+    if ROW_H.swap(px, Ordering::Relaxed) != px {
+        LOOK.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+/// The user's own row height at the current scale, taller for larger text; `None` for the
+/// density's.
+pub fn own_row_height() -> Option<Pixels> {
+    match ROW_H.load(Ordering::Relaxed) {
+        0 => None,
+        px => Some(height_for_text(px as f32, 1., 14.)),
+    }
+}
+
 /// The value (at 100%) for the current density.
 fn by_room(compact: f32, standard: f32, comfortable: f32) -> Pixels {
     scaled_px(for_room(compact, standard, comfortable))
@@ -1944,19 +1964,32 @@ pub fn danger_wash(strong: bool) -> Rgba {
     };
     alpha(danger(), a)
 }
-/// The fill of a date's age badge (the Modified column), for an item changed `days` days ago, and
-/// the color of the text on it: the more recent, the warmer. `None` for a day still to come and
-/// for more than 30 days ago, which get no badge. The same in light and dark, as the text on it is.
-pub fn age_badge(days: i64) -> Option<(Rgba, Rgba)> {
-    let fill = match days {
-        0 => 0xffb35c,
-        1..=3 => 0xf7f08a,
-        4..=7 => 0x9bee9b,
-        8..=14 => 0x9fdcf2,
-        15..=30 => 0xc5cbe3,
-        _ => return None,
+/// Where the age badge's color turns, as OneCommander's scale has it: minutes since the change,
+/// and the fill at that age. In between it blends.
+const AGE_FILLS: [(f32, u32); 8] = [
+    (60., 0xf69e9d),
+    (1_440., 0xf6f69d),
+    (6.2 * 1_440., 0x9df69e),
+    (7. * 1_440., 0x9df6af),
+    (28.3 * 1_440., 0x9df5f6),
+    (30. * 1_440., 0xa2f3f7),
+    (243. * 1_440., 0xe0d8fb),
+    (365. * 1_440., 0xe9e6ed),
+];
+/// The fill of a date's age badge (the Modified column), for an item changed `minutes` ago, and
+/// the color of the text on it: red for the last hour, through yellow at a day, green at a week and
+/// blue at a month, to grey at a year. The same in light and dark, as the text on it is.
+pub fn age_badge(minutes: i64) -> (Rgba, Rgba) {
+    let age = minutes as f32;
+    let at = AGE_FILLS.partition_point(|(from, _)| *from <= age);
+    let fill = match (at.checked_sub(1).map(|ix| AGE_FILLS[ix]), AGE_FILLS.get(at)) {
+        (Some((from, a)), Some(&(to, b))) => {
+            blend(gpui::rgb(a), gpui::rgb(b), (age - from) / (to - from))
+        }
+        (None, Some(&(_, only))) | (Some((_, only)), None) => gpui::rgb(only),
+        (None, None) => gpui::rgb(AGE_FILLS[0].1),
     };
-    Some((gpui::rgb(fill), gpui::rgb(0x1f1f1f)))
+    (fill, gpui::rgb(0x1f1f1f))
 }
 /// The danger color, faded: the dashed edge of a place that takes things away.
 pub fn danger_line() -> Rgba {
@@ -3277,5 +3310,24 @@ mod tests {
         assert_eq!(pack(usage_fill(0.)), pack(signal()));
         assert_eq!(pack(usage_fill(USAGE_DANGER)), pack(signal()));
         assert_eq!(pack(usage_fill(0.95)), pack(danger()));
+    }
+
+    /// The colors OneCommander gives these ages, give or take what it rounds.
+    #[test]
+    fn age_badges_follow_the_scale() {
+        let near = |days: f32, want: u32| {
+            let (got, want) = (age_badge((days * 1_440.) as i64).0, gpui::rgb(want));
+            let off = |a: f32, b: f32| (a - b).abs() < 0.04;
+            assert!(
+                off(got.r, want.r) && off(got.g, want.g) && off(got.b, want.b),
+                "{days}: {got:?}"
+            );
+        };
+        near(0., 0xf69e9d);
+        near(1., 0xf6f69d);
+        near(7., 0x9df6af);
+        near(13., 0x9df6c8);
+        near(20., 0x9cf4d8);
+        near(4_000., 0xe9e6ed);
     }
 }

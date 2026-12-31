@@ -102,6 +102,7 @@ fn reads(cx: &mut VisualTestContext) -> Option<String> {
 #[gpui::test]
 fn the_labels_show_the_order_a_dragged_header_saved(cx: &mut TestAppContext) {
     let cx = window(cx);
+    super::tests_columns::arke_columns(cx);
     assert_eq!(
         header_read(cx),
         header_names(&[Col::Name, Col::Modified, Col::Type, Col::Size])
@@ -128,8 +129,9 @@ fn the_labels_show_the_order_a_dragged_header_saved(cx: &mut TestAppContext) {
 #[gpui::test]
 fn dragging_a_label_reorders_the_header(cx: &mut TestAppContext) {
     let cx = window(cx);
+    super::tests_columns::arke_columns(cx);
     open_browsing(cx);
-    assert_eq!(label_order(cx), Col::MOVABLE);
+    assert_eq!(label_order(cx), saved_order(cx));
 
     let (size, modified) = (label(cx, Col::Size), label(cx, Col::Modified));
     let near = point(modified.left() + px(4.), modified.center().y);
@@ -173,17 +175,17 @@ fn dragging_a_label_reorders_the_header(cx: &mut TestAppContext) {
 fn clicking_a_label_still_shows_or_hides_its_column(cx: &mut TestAppContext) {
     let cx = window(cx);
     open_browsing(cx);
-    assert!(!settings(cx).show_extension);
-    let extension = label(cx, Col::Extension);
-    cx.simulate_click(extension.center(), Modifiers::none());
+    assert!(!settings(cx).show_type);
+    let kind = label(cx, Col::Type);
+    cx.simulate_click(kind.center(), Modifiers::none());
     redraw(cx);
-    assert!(settings(cx).show_extension, "shown");
+    assert!(settings(cx).show_type, "shown");
     assert!(settings(cx).column_order.is_empty(), "the order as it was");
     assert_eq!(label_order(cx), Col::MOVABLE);
-    let extension = label(cx, Col::Extension);
-    cx.simulate_click(extension.center(), Modifiers::none());
+    let kind = label(cx, Col::Type);
+    cx.simulate_click(kind.center(), Modifiers::none());
     redraw(cx);
-    assert!(!settings(cx).show_extension, "hidden again");
+    assert!(!settings(cx).show_type, "hidden again");
 }
 
 /// From the keyboard, Alt with Left or Right moves the label one place, Shift+Alt with Home or End
@@ -191,8 +193,10 @@ fn clicking_a_label_still_shows_or_hides_its_column(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_label_moves_with_the_keyboard(cx: &mut TestAppContext) {
     let cx = window(cx);
+    super::tests_columns::arke_columns(cx);
     open_browsing(cx);
     let count = Col::MOVABLE.len();
+    let start = saved_order(cx);
     let name = Col::Size.label().into_owned();
     // The keyboard onto Size's label, which the click shows and hides again.
     for _ in 0..2 {
@@ -231,6 +235,6 @@ fn a_label_moves_with_the_keyboard(cx: &mut TestAppContext) {
 
     cx.simulate_keystrokes("alt-end");
     redraw(cx);
-    assert_eq!(saved_order(cx), Col::MOVABLE, "last, where it began");
+    assert_eq!(saved_order(cx), start, "last, where it began");
     assert_eq!(reads(cx).as_deref(), Some(name.as_str()));
 }

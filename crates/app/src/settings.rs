@@ -1004,6 +1004,17 @@ impl<'de> Deserialize<'de> for Language {
 // The density setting is the theme's: it sets row heights and the room around the paper.
 pub(crate) use arke_ui::theme::Density;
 
+/// How the list writes dates ([`Settings::date_style`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum DateStyle {
+    /// `2026-12-31 12:30`.
+    Iso,
+    /// "Today 07:49", in the region's format.
+    Short,
+    /// Full, in the region's format.
+    Full,
+}
+
 /// How long reading a drive's whole file table through the index service took (Properties).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct TableTime {
@@ -1080,6 +1091,8 @@ pub(crate) struct Settings {
     /// What closing the last tab does (#253, #255).
     pub(crate) last_tab: LastTabAction,
     pub(crate) density: Density,
+    /// The list's row height in px at 100 %, when it isn't one of [`density`](Self::density)'s.
+    pub(crate) row_height: Option<u8>,
     /// Preview pane on the right.
     pub(crate) preview_pane: bool,
     /// External preview program: Space hands the item to this command line instead of opening
@@ -1338,6 +1351,9 @@ pub(crate) struct Settings {
     pub(crate) details_tree: bool,
     /// Full date and time for modified dates instead of the short form ("Today 07:49").
     pub(crate) full_dates: bool,
+    /// Dates in the list as `2026-12-31 12:30`, whatever the region and
+    /// [`full_dates`](Self::full_dates) say.
+    pub(crate) iso_dates: bool,
     /// A colored badge with the days since then in front of modified dates.
     pub(crate) age_badges: bool,
     /// Visible columns in details view.
@@ -1514,6 +1530,7 @@ impl Default for Settings {
             new_tab_folder: None,
             last_tab: LastTabAction::default(),
             density: Density::default(),
+            row_height: None,
             preview_pane: false,
             external_preview: String::new(),
             external_preview_switch: String::new(),
@@ -1612,6 +1629,7 @@ impl Default for Settings {
             point_to_select: true,
             archives_as_folders: false,
             full_dates: false,
+            iso_dates: true,
             age_badges: true,
             show_modified: Col::Modified.shown_by_default(),
             show_created: Col::Created.shown_by_default(),
@@ -1736,6 +1754,43 @@ impl Settings {
     }
 
     /// Adds or updates a saved remote location (same URL replaces), newest first.
+    /// How the list writes dates.
+    pub(crate) const fn date_style(&self) -> DateStyle {
+        match (self.iso_dates, self.full_dates) {
+            (true, _) => DateStyle::Iso,
+            (false, false) => DateStyle::Short,
+            (false, true) => DateStyle::Full,
+        }
+    }
+
+    pub(crate) const fn set_date_style(&mut self, style: DateStyle) {
+        self.iso_dates = matches!(style, DateStyle::Iso);
+        self.full_dates = matches!(style, DateStyle::Full);
+    }
+
+    /// The list's row height, px at 100 %.
+    pub(crate) fn row_height(&self) -> u8 {
+        self.row_height.unwrap_or(match self.density {
+            Density::Compact => 21,
+            Density::Standard => 32,
+            Density::Comfortable => 40,
+        })
+    }
+
+    /// Sets the list's row height: a density where one has it, else the height with the room
+    /// around it of the density nearest to it.
+    pub(crate) fn set_row_height(&mut self, px: u8) {
+        self.density = match px {
+            ..=24 => Density::Compact,
+            25..=36 => Density::Standard,
+            _ => Density::Comfortable,
+        };
+        self.row_height = None;
+        if self.row_height() != px {
+            self.row_height = Some(px);
+        }
+    }
+
     pub(crate) fn save_remote_place(&mut self, mut place: RemotePlace) {
         let saved = self.remote_places.iter().position(|p| p.url == place.url);
         let saved = saved.map(|ix| self.remote_places.remove(ix));
@@ -4576,5 +4631,51 @@ mod tests {
             serde_json::json!([1, 2])
         );
         assert_eq!(settings.remote_places[1].other["label"], "A");
+    }
+
+    /// A file of the first kibaek takes over the columns and the row height that came after it,
+    /// once; Arke's own files and later ones keep theirs.
+    #[test]
+    fn a_first_kibaek_file_takes_the_new_defaults_once() {
+        let read =
+            |file: serde_json::Value| file::decode(&serde_json::to_vec(&file).unwrap()).unwrap();
+        let mut old = serde_json::json!({
+            "version": SETTINGS_VERSION, "age_badges": true, "density": "compact",
+            "show_type": true, "show_extension": false, "column_order": ["size", "modified"],
+            "column_widths": {"modified": 150},
+        });
+        let new = read(old.clone());
+        assert!(new.iso_dates && new.show_extension && !new.show_type);
+        assert!(new.column_order.is_empty());
+        assert_eq!(new.column_widths.get(Col::Modified), None);
+        assert_eq!((new.row_height(), new.density), (26, Density::Standard));
+
+        old["iso_dates"] = false.into();
+        let later = read(old.clone());
+        assert!(later.show_type && !later.show_extension && !later.iso_dates);
+        assert_eq!(later.row_height(), 21);
+
+        let arke = old.as_object_mut().unwrap();
+        arke.remove("iso_dates");
+        arke.remove("age_badges");
+        assert!(read(old).show_type);
+    }
+
+    #[test]
+    fn a_row_height_is_a_density_or_its_own() {
+        let mut s = Settings::default();
+        for (px, density, own) in [
+            (21, Density::Compact, None),
+            (24, Density::Compact, Some(24)),
+            (26, Density::Standard, Some(26)),
+            (32, Density::Standard, None),
+            (40, Density::Comfortable, None),
+        ] {
+            s.set_row_height(px);
+            assert_eq!(
+                (s.row_height(), s.density, s.row_height),
+                (px, density, own)
+            );
+        }
     }
 }

@@ -22,6 +22,7 @@ use crate::settings::Settings;
 use crate::theme;
 
 static FULL_DATES: AtomicBool = AtomicBool::new(false);
+static ISO_DATES: AtomicBool = AtomicBool::new(true);
 static AGE_BADGES: AtomicBool = AtomicBool::new(true);
 /// The columns switched on, a bit for each ([`Col::bit`]).
 static SHOWN: AtomicU32 = AtomicU32::new(shown_at_first());
@@ -179,7 +180,7 @@ static COLUMNS: [Column; Col::COUNT] = [
         width: theme::col_type,
         at_right: false,
         sort: Some(SortColumn::Type),
-        switch: switch!(show_type, true),
+        switch: switch!(show_type, false),
         reads: None,
     },
     Column {
@@ -199,7 +200,7 @@ static COLUMNS: [Column; Col::COUNT] = [
         width: theme::col_extension,
         at_right: false,
         sort: Some(SortColumn::Extension),
-        switch: switch!(show_extension, false),
+        switch: switch!(show_extension, true),
         reads: None,
     },
     Column {
@@ -298,7 +299,7 @@ fn modified_default_width() -> Pixels {
 
 /// Width of an age badge ("3d") in front of a modified date.
 pub(crate) fn age_badge_width() -> Pixels {
-    theme::width_for_text(40.)
+    theme::width_for_text(60.)
 }
 
 /// What an age badge and the space after it take of the Modified column; nothing while off.
@@ -407,14 +408,15 @@ impl Col {
         out
     };
 
-    /// The columns after Name in their default order. Size comes last, where it has always been;
-    /// the newer ones sit between Type and Size.
+    /// The columns after Name in their default order: Extension first, Size last, the others
+    /// between them.
     pub(crate) const MOVABLE: [Self; counts().1] = {
         let mut out = [Self::Size; counts().1];
-        let (mut at, mut next) = (0, 0);
+        out[0] = Self::Extension;
+        let (mut at, mut next) = (0, 1);
         while at < Self::COUNT {
             let col = COLUMNS[at].col;
-            if col.movable() && !matches!(col, Self::Size) {
+            if col.movable() && !matches!(col, Self::Size | Self::Extension) {
                 out[next] = col;
                 next += 1;
             }
@@ -921,6 +923,7 @@ pub(crate) fn order_keys(order: &[Col]) -> Vec<String> {
 pub(crate) fn apply(settings: &Settings, cx: &mut App) {
     let full_dates = settings.full_dates;
     let mut changed = FULL_DATES.swap(full_dates, Ordering::Relaxed) != full_dates;
+    changed |= ISO_DATES.swap(settings.iso_dates, Ordering::Relaxed) != settings.iso_dates;
     changed |= AGE_BADGES.swap(settings.age_badges, Ordering::Relaxed) != settings.age_badges;
     let shown = Col::ALL
         .into_iter()
@@ -983,21 +986,42 @@ pub(crate) fn apply(settings: &Settings, cx: &mut App) {
 /// The name of the short (`full` false) or full date format, with the time now written that way
 /// as the file list writes it on this PC (D#620: a fixed example didn't match the regional
 /// format).
-pub(crate) fn dates_label(full: bool) -> std::borrow::Cow<'static, str> {
+pub(crate) fn dates_label(style: crate::settings::DateStyle) -> std::borrow::Cow<'static, str> {
+    use crate::settings::DateStyle;
     use crate::shell::Shell as _;
     let (shell, now) = (crate::platform::SystemShell, std::time::SystemTime::now());
-    if full {
-        t!("settings.dates_full", example = shell.format_time(now))
-    } else {
-        t!(
+    match style {
+        DateStyle::Iso => shell.format_time_iso(now).into(),
+        DateStyle::Short => t!(
             "settings.dates_short",
             example = shell.format_time_short(now)
-        )
+        ),
+        DateStyle::Full => t!("settings.dates_full", example = shell.format_time(now)),
     }
 }
 
 pub(crate) fn full_dates() -> bool {
-    FULL_DATES.load(Ordering::Relaxed)
+    FULL_DATES.load(Ordering::Relaxed) && !iso_dates()
+}
+
+/// Dates are written as `2026-12-31 12:30`.
+fn iso_dates() -> bool {
+    ISO_DATES.load(Ordering::Relaxed)
+}
+
+/// `time` as the list writes dates: short or `full`, unless the format is the fixed one.
+pub(crate) fn date_text(
+    shell: &(impl crate::shell::Shell + ?Sized),
+    time: std::time::SystemTime,
+    full: bool,
+) -> String {
+    if iso_dates() {
+        shell.format_time_iso(time)
+    } else if full {
+        shell.format_time(time)
+    } else {
+        shell.format_time_short(time)
+    }
 }
 
 /// Modified dates have a colored badge with the days since then in front.
@@ -1064,9 +1088,9 @@ mod tests {
         assert_eq!(
             order,
             [
+                Col::Extension,
                 Col::Size,
                 Col::Type,
-                Col::Extension,
                 Col::Attributes,
                 Col::LinkTarget,
                 Col::Dimensions,
@@ -1085,9 +1109,10 @@ mod tests {
     fn reordering_moves_one_column() {
         let start = Col::MOVABLE;
         let right = reordered(start, Col::Modified, Col::Type);
-        assert_eq!(&right[..3], &[Col::Created, Col::Type, Col::Modified]);
+        assert_eq!(&right[..3], &[Col::Extension, Col::Created, Col::Type]);
+        assert_eq!(right[3], Col::Modified);
         let left = reordered(start, Col::Size, Col::Created);
-        assert_eq!(&left[..3], &[Col::Modified, Col::Size, Col::Created]);
+        assert_eq!(&left[..3], &[Col::Extension, Col::Modified, Col::Size]);
         let first = reordered(start, Col::LinkTarget, Col::Name);
         assert_eq!(first[0], Col::LinkTarget);
         assert_eq!(reordered(start, Col::Type, Col::Type), start);
@@ -1099,11 +1124,11 @@ mod tests {
     fn a_column_is_placed() {
         let start = Col::MOVABLE;
         let first = placed(start, Col::Size, 0);
-        assert_eq!(&first[..3], &[Col::Size, Col::Modified, Col::Created]);
-        let second = placed(start, Col::Modified, 1);
-        assert_eq!(&second[..3], &[Col::Created, Col::Modified, Col::Type]);
+        assert_eq!(&first[..3], &[Col::Size, Col::Extension, Col::Modified]);
+        let second = placed(start, Col::Modified, 2);
+        assert_eq!(&second[..3], &[Col::Extension, Col::Created, Col::Modified]);
         let last = placed(start, Col::Modified, start.len() + 4);
         assert_eq!(last[start.len() - 1], Col::Modified);
-        assert_eq!(placed(start, Col::Type, 2), start, "where it is");
+        assert_eq!(placed(start, Col::Type, 3), start, "where it is");
     }
 }

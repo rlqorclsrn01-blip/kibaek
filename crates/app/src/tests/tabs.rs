@@ -4924,6 +4924,7 @@ fn split_panes_put_the_type_column_last_when_narrow(cx: &mut TestAppContext) {
     let (ws, cx) = setup_workspace(cx, fs, r"C:\a");
     let first = ws.update(cx, |ws, _| ws.active_view().clone());
     wait_until(cx, &first, "load", loaded(r"C:\a"));
+    super::tests_columns::arke_columns(cx);
     cx.simulate_resize(gpui::size(gpui::px(2400.), gpui::px(900.)));
     split_to(&ws, cx, r"C:\b");
     cx.run_until_parked();
@@ -4964,6 +4965,7 @@ fn headers_dragged_with_type_last_save_the_right_order(cx: &mut TestAppContext) 
     let (ws, cx) = setup_workspace(cx, fs, r"C:\a");
     let first = ws.update(cx, |ws, _| ws.active_view().clone());
     wait_until(cx, &first, "load", loaded(r"C:\a"));
+    super::tests_columns::arke_columns(cx);
     cx.simulate_resize(size(px(900.), px(900.)));
     split_to(&ws, cx, r"C:\b");
     cx.run_until_parked();

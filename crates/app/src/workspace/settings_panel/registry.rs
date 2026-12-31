@@ -752,10 +752,12 @@ pub(super) static ROWS: &[Row] = &[
         appearance::density,
     )
     .sub()
-    .holds(plain!(density, |s| label_of(
-        &appearance::density_options(),
-        &s.density
-    ))),
+    .holds(Holds::Value(Value {
+        differs: |s, d| s.row_height() != d.row_height(),
+        copy: |to, from| to.set_row_height(from.row_height()),
+        words: |s| label_of(&appearance::density_options(), &s.row_height()),
+        report: |s| Some(said(s.row_height())),
+    })),
     // Where the layout editor and the way back to the built-in arrangement can always be found,
     // whatever was hidden; the arrangement itself isn't a setting of any row (`layout.rs`).
     Row::new(
@@ -1056,10 +1058,12 @@ pub(super) static ROWS: &[Row] = &[
         "settings.dates",
         sorting::dates,
     )
-    .holds(plain!(full_dates, |s| label_of(
-        &sorting::dates_options(),
-        &s.full_dates
-    ))),
+    .holds(Holds::Value(Value {
+        differs: |s, d| s.date_style() != d.date_style(),
+        copy: |to, from| to.set_date_style(from.date_style()),
+        words: |s| label_of(&sorting::dates_options(), &s.date_style()),
+        report: |s| Some(said(s.date_style())),
+    })),
     Row::new(
         (P::Browsing, G::Details, 25),
         "age-badges",

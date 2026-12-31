@@ -22,6 +22,19 @@ fn change_settings(cx: &mut VisualTestContext, f: impl FnOnce(&mut crate::settin
     cx.run_until_parked();
 }
 
+/// The columns as Arke has them by default, which the tests of moving and sizing them start from:
+/// Modified, Type and Size, with Extension hidden among the later ones.
+pub(super) fn arke_columns(cx: &mut VisualTestContext) {
+    change_settings(cx, |st| {
+        st.show_type = true;
+        st.show_extension = false;
+        let first = [Col::Modified, Col::Created, Col::Type, Col::Extension];
+        let rest = Col::MOVABLE.into_iter().filter(|col| !first.contains(col));
+        st.column_order =
+            crate::prefs::order_keys(&first.into_iter().chain(rest).collect::<Vec<_>>());
+    });
+}
+
 fn apply_prefs(cx: &mut VisualTestContext) {
     cx.update(|_, cx| {
         crate::prefs::apply(&SettingsStore::global(cx).read(cx).settings.clone(), cx);
@@ -101,6 +114,7 @@ fn shift_click_adds_sort_keys(cx: &mut TestAppContext) {
     );
     let (view, cx) = setup(cx, fs, Arc::default(), r"C:\m");
     wait_until(cx, &view, "load", loaded(r"C:\m"));
+    arke_columns(cx);
     apply_prefs(cx);
 
     click_header(&view, cx, Col::Type, Modifiers::none());
@@ -152,7 +166,7 @@ fn modified_dates_have_age_badges(cx: &mut TestAppContext) {
     let fs = FakeFs::new();
     fs.insert_dir(
         r"C:\ages",
-        vec![days_ago(0), days_ago(3), days_ago(30), days_ago(31)],
+        vec![days_ago(0), days_ago(3), days_ago(30), days_ago(800)],
     );
     let (view, cx) = setup(cx, fs, Arc::default(), r"C:\ages");
     wait_until(cx, &view, "load", loaded(r"C:\ages"));
@@ -161,10 +175,14 @@ fn modified_dates_have_age_badges(cx: &mut TestAppContext) {
     cx.dispatch_action(crate::explorer::ViewDetails);
     cx.run_until_parked();
     let with = crate::prefs::modified_width();
-    for shown in ["age-badge-0", "age-badge-3", "age-badge-30"] {
+    for shown in [
+        "age-badge-0",
+        "age-badge-3",
+        "age-badge-30",
+        "age-badge-800",
+    ] {
         assert!(cx.debug_bounds(shown).is_some(), "{shown}");
     }
-    assert!(cx.debug_bounds("age-badge-31").is_none(), "too long ago");
 
     change_settings(cx, |st| st.age_badges = false);
     view.update(cx, |_, cx| cx.notify());
@@ -182,6 +200,7 @@ fn dragging_a_header_reorders_columns(cx: &mut TestAppContext) {
     let (view, cx) = setup(cx, fs, Arc::default(), r"C:\r");
     wait_until(cx, &view, "load", loaded(r"C:\r"));
     app_wide_columns(cx);
+    arke_columns(cx);
     apply_prefs(cx);
     assert_eq!(
         header_read(cx),
@@ -230,6 +249,7 @@ fn header_menu_toggles_columns(cx: &mut TestAppContext) {
     let (view, cx) = setup(cx, fs, Arc::default(), r"C:\h");
     wait_until(cx, &view, "load", loaded(r"C:\h"));
     app_wide_columns(cx);
+    arke_columns(cx);
     apply_prefs(cx);
     cx.update(|window, cx| {
         view.update(cx, |v, cx| {
@@ -363,6 +383,7 @@ fn double_clicking_a_divider_fits_the_column(cx: &mut TestAppContext) {
     wait_until(cx, &view, "load", loaded(r"C:\f"));
     cx.simulate_resize(gpui::size(px(1600.), px(800.)));
     app_wide_columns(cx);
+    arke_columns(cx);
     apply_prefs(cx);
     let double_click = |view: &Entity<Explorer>, cx: &mut VisualTestContext, col: Col| {
         let (x, y) = divider_x(view, cx, col);
@@ -414,6 +435,7 @@ fn fitting_all_columns_at_once(cx: &mut TestAppContext) {
     wait_until(cx, &view, "load", loaded(r"C:\f"));
     cx.simulate_resize(gpui::size(px(1600.), px(800.)));
     app_wide_columns(cx);
+    arke_columns(cx);
     apply_prefs(cx);
     cx.dispatch_action(crate::explorer::FitColumns);
     cx.run_until_parked();
@@ -471,6 +493,7 @@ fn sizes_are_as_large_as_the_other_details(cx: &mut TestAppContext) {
     wait_until(cx, &view, "load", loaded(r"C:\f"));
     cx.simulate_resize(gpui::size(px(1600.), px(800.)));
     app_wide_columns(cx);
+    arke_columns(cx);
     apply_prefs(cx);
     // In whole KB, so long that its width isn't the column's narrowest.
     arke_core::format::set_kb_column(true);
@@ -505,6 +528,7 @@ fn the_header_menu_sizes_the_column_clicked(cx: &mut TestAppContext) {
     wait_until(cx, &view, "load", loaded(r"C:\f"));
     cx.simulate_resize(gpui::size(px(1600.), px(800.)));
     app_wide_columns(cx);
+    arke_columns(cx);
     apply_prefs(cx);
     cx.run_until_parked();
     // The first three rows, as (label, enabled) and a separator as "-".
@@ -628,6 +652,7 @@ fn columns_fit_beside_the_preview_pane(cx: &mut TestAppContext) {
     cx.simulate_resize(gpui::size(px(1600.), px(900.)));
     let view = ws.update(cx, |ws, _| ws.active_view().clone());
     wait_until(cx, &view, "load", loaded(r"C:\p"));
+    arke_columns(cx);
     change_settings(cx, |st| {
         st.remember_folder_views = false;
         // The widths below are for a Modified column of a date alone.
@@ -1394,6 +1419,7 @@ fn widening_a_column_past_the_pane_scrolls_the_columns(cx: &mut TestAppContext) 
     cx.simulate_resize(gpui::size(px(900.), px(600.)));
     wait_until(cx, &view, "load", loaded(r"C:\h"));
     app_wide_columns(cx);
+    arke_columns(cx);
     apply_prefs(cx);
     let scroll_max =
         |cx: &mut VisualTestContext| view.update(cx, |v, _| v.list_scroll_max_for_test().x);

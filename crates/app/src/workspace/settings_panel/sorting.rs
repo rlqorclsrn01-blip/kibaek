@@ -22,7 +22,7 @@ use crate::assets::Icon;
 use crate::explorer::{GroupPick, IconSize, ViewMode, group_picks};
 use crate::keynav::KeyStop as _;
 use crate::prefs::{Col, SORT_COLUMNS};
-use crate::settings::{FolderOrder, Settings, SettingsStore};
+use crate::settings::{DateStyle, FolderOrder, Settings, SettingsStore};
 use crate::theme;
 
 /// What a folder can open in, as the default view offers it. The size icons and pictures open at
@@ -308,12 +308,10 @@ pub(super) fn columns(p: &Page<'_>, cx: &mut Context<SettingsPanel>) -> AnyEleme
         .into_any_element()
 }
 
-/// Short or full dates, each with the time now written that way.
-pub(super) fn dates_options() -> [(bool, Cow<'static, str>); 2] {
-    [
-        (false, crate::prefs::dates_label(false)),
-        (true, crate::prefs::dates_label(true)),
-    ]
+/// The ways to write dates, each with the time now written that way.
+pub(super) fn dates_options() -> [(DateStyle, Cow<'static, str>); 3] {
+    [DateStyle::Iso, DateStyle::Short, DateStyle::Full]
+        .map(|style| (style, crate::prefs::dates_label(style)))
 }
 
 pub(super) fn dates(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
@@ -324,8 +322,8 @@ pub(super) fn dates(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement 
         choice(
             "dates",
             &dates_options(),
-            p.s.full_dates,
-            |st, v| st.full_dates = v,
+            p.s.date_style(),
+            |st, v| st.set_date_style(v),
             p.ui,
         ),
     )

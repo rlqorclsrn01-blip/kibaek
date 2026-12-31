@@ -1288,6 +1288,10 @@ pub(crate) trait Shell: Send + Sync + 'static {
     fn format_time_long(&self, time: SystemTime) -> String {
         self.format_time(time)
     }
+    /// Local time as `2026-12-31 12:30`, whatever the region. Pure.
+    fn format_time_iso(&self, time: SystemTime) -> String {
+        self.format_time(time)
+    }
     /// Short time for list columns: time only for today and yesterday, month and day this year, full date otherwise. Pure.
     fn format_time_short(&self, time: SystemTime) -> String {
         self.format_time(time)

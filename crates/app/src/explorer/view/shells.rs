@@ -57,8 +57,11 @@ pub(crate) fn scrolled(
 }
 
 /// How tall a list's rows are. Split panes are half width, so outside compact density their rows
-/// are tighter than the density's.
+/// are tighter than the density's. A height the user chose is the same everywhere.
 pub(crate) fn row_height(density: Density, split: bool) -> Pixels {
+    if let Some(own) = theme::own_row_height() {
+        return own;
+    }
     match density {
         Density::Compact => theme::h_row_compact(),
         _ if split => theme::h_row_tight(),
