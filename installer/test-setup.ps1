@@ -103,7 +103,7 @@ Check 'the group is still there' ((Get-Content $settings -Raw) -match 'setup-tes
 Check 'a deleted shortcut stays deleted' (-not (Test-Path "$menu\kibaek.lnk"))
 Check 'Win+E starts the installed kibaek' (Wait $opens)
 
-'--- not into the folder of a portable copy'
+'--- uninstalled'
 Start-Process "$app\kibaek.exe" '--quit' -Wait
 $un = Start-Process "$app\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru -Wait
 Check 'the uninstaller ends well' ($un.ExitCode -eq 0)
@@ -111,6 +111,7 @@ Check 'the program is gone' (Wait { -not (Test-Path "$app\kibaek.exe") })
 Check 'Windows lists it no more' (-not (Test-Path $mine))
 Check 'Win+E is handed back' (-not (& $opens))
 Check 'the settings are kept' ((Get-Content $settings -Raw) -match 'setup-test')
+'--- not into the folder of a portable copy'
 Check 'Setup refuses a portable folder' ((Install $Setup @("/LOG=$log", "/DIR=`"$portable`"")) -ne 0)
 Check 'the portable program is untouched' (
   (Get-FileHash "$portable\kibaek.exe").Hash -eq (Get-FileHash $Exe).Hash)

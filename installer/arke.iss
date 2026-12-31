@@ -679,6 +679,9 @@ end;
 function NextButtonClick(CurPageID: Integer): Boolean;
 begin
   Result := True;
+  { A silent install comes by here too, with nobody to answer: PrepareToInstall refuses there. }
+  if WizardSilent then
+    Exit;
   if (CurPageID = wpSelectDir) and HoldsPortable(WizardDirValue) then
   begin
     MsgBox(CustomMessage('PortableFolder'), mbError, MB_OK);
