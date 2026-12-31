@@ -919,12 +919,14 @@ pub(super) struct Age {
 }
 
 impl Age {
-    /// As its badge says it: minutes, hours within a day, then days, and years from the first.
+    /// As its badge says it, in OneCommander's steps: minutes, hours within a day, days for two
+    /// months, months for a year, then years.
     pub(super) fn text(self) -> std::borrow::Cow<'static, str> {
         match self.minutes {
             m @ ..60 => t!("cell.age_minutes", count = m),
             m @ ..1_440 => t!("cell.age_hours", count = m / 60),
-            _ if self.days < 365 => t!("cell.age_days", count = self.days),
+            _ if self.days < 60 => t!("cell.age_days", count = self.days),
+            _ if self.days < 365 => t!("cell.age_months", count = (self.days / 30).min(11)),
             _ => t!("cell.age_years", count = self.days / 365),
         }
     }
@@ -1222,5 +1224,37 @@ impl gpui::Element for SideScroll {
         cx: &mut gpui::App,
     ) {
         self.child.paint(window, cx);
+    }
+}
+
+#[cfg(test)]
+mod age_tests {
+    use super::Age;
+
+    #[test]
+    fn an_age_is_said_in_onecommanders_steps() {
+        rust_i18n::set_locale("en");
+        let said = |minutes: i64| {
+            Age {
+                minutes,
+                days: minutes / 1_440,
+            }
+            .text()
+            .into_owned()
+        };
+        for (minutes, want) in [(50, "50 m"), (415, "6 h")] {
+            assert_eq!(said(minutes).replace(' ', ""), want.replace(' ', ""));
+        }
+        for (days, want) in [
+            (1, "1d"),
+            (59, "59d"),
+            (60, "2mo"),
+            (100, "3mo"),
+            (364, "11mo"),
+            (365, "1y"),
+            (800, "2y"),
+        ] {
+            assert_eq!(said(days * 1_440), want, "{days}");
+        }
     }
 }
