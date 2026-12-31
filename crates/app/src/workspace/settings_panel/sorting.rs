@@ -331,6 +331,17 @@ pub(super) fn dates(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement 
     )
 }
 
+pub(super) fn age_badges(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
+    card(
+        Icon::Info,
+        t!("settings.age_badges"),
+        Some(t!("settings.age_badges_desc")),
+        switch("age-badges", p.s.age_badges, |st| {
+            st.age_badges = !st.age_badges;
+        }),
+    )
+}
+
 /// 1024 or 1000 bytes to a kilobyte.
 pub(super) fn size_units_options() -> [(bool, Cow<'static, str>); 2] {
     [

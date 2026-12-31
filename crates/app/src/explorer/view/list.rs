@@ -35,8 +35,8 @@ use super::super::{
 };
 use super::accept_drops_into;
 use super::cells::{
-    KnownHere, NamePress, RenamePlace, copy_flash, date_cell, hit_location, kind_icon,
-    lists_shares, location_box, name_cell, names_in, rename_box_h, row_wash, size_cell,
+    KnownHere, NamePress, RenamePlace, copy_flash, hit_location, kind_icon, lists_shares,
+    location_box, modified_cell, name_cell, names_in, rename_box_h, row_wash, size_cell,
     video_badge,
 };
 use super::decor::Decoration;
@@ -1695,7 +1695,8 @@ impl Explorer {
             )
             .child(Self::location_cell(ix, &hit.rel, location, cx))
             .child(
-                date_cell(
+                modified_cell(
+                    self.age_days(entry.modified),
                     self.date_text(entry.modified, true),
                     crate::prefs::modified_width(),
                 )

@@ -1338,6 +1338,8 @@ pub(crate) struct Settings {
     pub(crate) details_tree: bool,
     /// Full date and time for modified dates instead of the short form ("Today 07:49").
     pub(crate) full_dates: bool,
+    /// A colored badge with the days since then in front of modified dates.
+    pub(crate) age_badges: bool,
     /// Visible columns in details view.
     pub(crate) show_modified: bool,
     /// Created column in details view, hidden by default.
@@ -1610,6 +1612,7 @@ impl Default for Settings {
             point_to_select: true,
             archives_as_folders: false,
             full_dates: false,
+            age_badges: true,
             show_modified: Col::Modified.shown_by_default(),
             show_created: Col::Created.shown_by_default(),
             column_widths: ColumnWidths::default(),

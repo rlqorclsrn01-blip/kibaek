@@ -1061,6 +1061,14 @@ pub(super) static ROWS: &[Row] = &[
         &s.full_dates
     ))),
     Row::new(
+        (P::Browsing, G::Details, 25),
+        "age-badges",
+        "settings.age_badges",
+        sorting::age_badges,
+    )
+    .words(&["days", "color", "badge"])
+    .holds(on_off!(age_badges)),
+    Row::new(
         (P::Browsing, G::Details, 30),
         "size-units",
         "settings.size_units",

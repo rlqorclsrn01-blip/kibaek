@@ -1944,6 +1944,20 @@ pub fn danger_wash(strong: bool) -> Rgba {
     };
     alpha(danger(), a)
 }
+/// The fill of a date's age badge (the Modified column), for an item changed `days` days ago, and
+/// the color of the text on it: the more recent, the warmer. `None` for a day still to come and
+/// for more than 30 days ago, which get no badge. The same in light and dark, as the text on it is.
+pub fn age_badge(days: i64) -> Option<(Rgba, Rgba)> {
+    let fill = match days {
+        0 => 0xffb35c,
+        1..=3 => 0xf7f08a,
+        4..=7 => 0x9bee9b,
+        8..=14 => 0x9fdcf2,
+        15..=30 => 0xc5cbe3,
+        _ => return None,
+    };
+    Some((gpui::rgb(fill), gpui::rgb(0x1f1f1f)))
+}
 /// The danger color, faded: the dashed edge of a place that takes things away.
 pub fn danger_line() -> Rgba {
     alpha(danger(), 0.6)

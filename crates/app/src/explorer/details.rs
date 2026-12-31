@@ -35,7 +35,7 @@ use gpui::{
 use super::checks::CheckList as _;
 use super::header::{ColumnList, Divider, Measure, Resizing, SortedBy, label_cell};
 use super::marquee::lines_on_screen;
-use super::view::cells::{date_cell, size_cell};
+use super::view::cells::{date_cell, modified_cell, size_cell};
 use super::{AppEvent, Explorer, ViewMode, layout, spawn_thread};
 use crate::assets::Icon;
 use crate::prefs::Col;
@@ -544,6 +544,17 @@ impl Explorer {
             .text(time, full, self.services.shell.as_ref())
     }
 
+    /// Whole days since `time`, for its age badge; `None` without a time or with badges off.
+    pub(super) fn age_days(&self, time: Option<SystemTime>) -> Option<i64> {
+        let time = time.filter(|_| crate::prefs::age_badges())?;
+        let today = self
+            .details
+            .dates
+            .borrow_mut()
+            .today(self.services.shell.as_ref());
+        Some(today.days_since(time))
+    }
+
     /// Widths of `col`'s cells in the Details rows on screen, measured with `text_w`.
     fn detail_cell_widths(&self, col: Col, text_w: Measure<'_>) -> Option<Vec<Pixels>> {
         let view = self.view()?;
@@ -586,10 +597,16 @@ impl Explorer {
                 } else {
                     entry.created
                 };
-                text_w(
-                    &self.date_text(time, crate::prefs::full_dates()),
-                    theme::fs_12(),
-                )
+                let badge = if col == Col::Modified {
+                    crate::prefs::age_badge_room()
+                } else {
+                    px(0.)
+                };
+                badge
+                    + text_w(
+                        &self.date_text(time, crate::prefs::full_dates()),
+                        theme::fs_12(),
+                    )
             }
             Col::Size => {
                 let text = super::view::cells::size_text(entry, self.folder_size(&entry.name)).0;
@@ -647,7 +664,10 @@ impl Explorer {
             let entry = &hit.entry;
             widths.push(match col {
                 Col::Name => self.name_lead(None) + self.cell_text_width(col, entry, text_w),
-                Col::Modified => text_w(&self.date_text(entry.modified, true), theme::fs_12()),
+                Col::Modified => {
+                    crate::prefs::age_badge_room()
+                        + text_w(&self.date_text(entry.modified, true), theme::fs_12())
+                }
                 Col::Location => text_w(
                     &super::view::cells::hit_location(base.as_deref(), hit),
                     theme::fs_12(),
@@ -680,13 +700,12 @@ impl Explorer {
             .map(|col| {
                 let width = self.col_width(col);
                 match col {
-                    Col::Modified | Col::Created => {
-                        let time = if col == Col::Modified {
-                            entry.modified
-                        } else {
-                            entry.created
-                        };
-                        let text = self.date_text(time, crate::prefs::full_dates());
+                    Col::Modified => {
+                        let text = self.date_text(entry.modified, crate::prefs::full_dates());
+                        modified_cell(self.age_days(entry.modified), text, width).into_any_element()
+                    }
+                    Col::Created => {
+                        let text = self.date_text(entry.created, crate::prefs::full_dates());
                         date_cell(text, width).into_any_element()
                     }
                     Col::Size => {
@@ -869,6 +888,8 @@ pub(super) struct DateTexts {
     /// ("Today 07:49") changes when the local day does, and local midnight always falls on a
     /// minute boundary (time zone offsets are whole minutes), so it can't change within one.
     made: Option<(u64, String)>,
+    /// Today, for the age badges, and the minute (as in `made`) it was asked in.
+    today: Option<(u64, super::groups::Today)>,
     /// By time, and whether it is the full form.
     texts: Recent<(SystemTime, bool), SharedString>,
 }
@@ -878,21 +899,40 @@ impl Default for DateTexts {
     fn default() -> Self {
         Self {
             made: None,
+            today: None,
             texts: Recent::new(2048),
         }
     }
 }
 
+/// The minute (UTC, since 1970) it is now.
+fn this_minute() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() / 60)
+}
+
 impl DateTexts {
+    /// Today's local day, asked for once a minute at most.
+    fn today(&mut self, shell: &dyn crate::shell::Shell) -> super::groups::Today {
+        let minute = this_minute();
+        match self.today {
+            Some((made, today)) if made == minute => today,
+            _ => {
+                let today = super::groups::day_buckets(shell);
+                self.today = Some((minute, today));
+                today
+            }
+        }
+    }
+
     pub(super) fn text(
         &mut self,
         time: SystemTime,
         full: bool,
         shell: &dyn crate::shell::Shell,
     ) -> SharedString {
-        let minute = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |d| d.as_secs() / 60);
+        let minute = this_minute();
         let fresh = {
             let locale = rust_i18n::locale();
             self.made

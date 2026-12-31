@@ -22,6 +22,7 @@ use crate::settings::Settings;
 use crate::theme;
 
 static FULL_DATES: AtomicBool = AtomicBool::new(false);
+static AGE_BADGES: AtomicBool = AtomicBool::new(true);
 /// The columns switched on, a bit for each ([`Col::bit`]).
 static SHOWN: AtomicU32 = AtomicU32::new(shown_at_first());
 static SINGLE_CLICK: AtomicBool = AtomicBool::new(false);
@@ -155,7 +156,7 @@ static COLUMNS: [Column; Col::COUNT] = [
         col: Col::Modified,
         key: "modified",
         text: "col.modified",
-        width: date_width,
+        width: modified_default_width,
         at_right: false,
         sort: Some(SortColumn::Modified),
         switch: switch!(show_modified, true),
@@ -289,6 +290,25 @@ static COLUMNS: [Column; Col::COUNT] = [
         reads: None,
     },
 ];
+
+/// Width of the Modified column: a date, after its age badge while those are on.
+fn modified_default_width() -> Pixels {
+    date_width() + age_badge_room()
+}
+
+/// Width of an age badge ("3d") in front of a modified date.
+pub(crate) fn age_badge_width() -> Pixels {
+    theme::width_for_text(40.)
+}
+
+/// What an age badge and the space after it take of the Modified column; nothing while off.
+pub(crate) fn age_badge_room() -> Pixels {
+    if age_badges() {
+        age_badge_width() + theme::s_8()
+    } else {
+        gpui::px(0.)
+    }
+}
 
 /// Width of the date columns.
 fn date_width() -> Pixels {
@@ -901,6 +921,7 @@ pub(crate) fn order_keys(order: &[Col]) -> Vec<String> {
 pub(crate) fn apply(settings: &Settings, cx: &mut App) {
     let full_dates = settings.full_dates;
     let mut changed = FULL_DATES.swap(full_dates, Ordering::Relaxed) != full_dates;
+    changed |= AGE_BADGES.swap(settings.age_badges, Ordering::Relaxed) != settings.age_badges;
     let shown = Col::ALL
         .into_iter()
         .filter(|col| col.enabled_in(settings))
@@ -977,6 +998,11 @@ pub(crate) fn dates_label(full: bool) -> std::borrow::Cow<'static, str> {
 
 pub(crate) fn full_dates() -> bool {
     FULL_DATES.load(Ordering::Relaxed)
+}
+
+/// Modified dates have a colored badge with the days since then in front.
+pub(crate) fn age_badges() -> bool {
+    AGE_BADGES.load(Ordering::Relaxed)
 }
 
 /// Open on single click (on release; select with Ctrl/Shift click, marquee or keyboard).

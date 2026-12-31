@@ -95,6 +95,7 @@ const KNOWN: &[&str] = &[
     "updates",
     // Arke's own files
     "arke.exe",
+    "kibaek.exe",
     "arke.log",
     "arke.old.log",
     "folder_views.json",

@@ -178,12 +178,12 @@ fn start_menu_programs(appdata: &std::path::Path) -> PathBuf {
 pub(crate) fn autostart_shortcut(appdata: &std::path::Path) -> PathBuf {
     start_menu_programs(appdata)
         .join("Startup")
-        .join("Arke.lnk")
+        .join("kibaek.lnk")
 }
 
 /// Path of Arke's Start menu shortcut.
 pub(crate) fn start_menu_shortcut(appdata: &std::path::Path) -> PathBuf {
-    start_menu_programs(appdata).join("Arke.lnk")
+    start_menu_programs(appdata).join("kibaek.lnk")
 }
 
 fn appdata() -> Result<PathBuf, ShellError> {
@@ -3757,7 +3757,7 @@ mod tests {
         let temp = Path::new(r"C:\Users\u\AppData\Local\Temp");
         assert!(in_arke_temp(&temp.join(r"Arke\remote\h\a.txt"), temp));
         assert!(in_arke_temp(&temp.join(r"ARKE\Remote\a.txt"), temp));
-        assert!(in_arke_temp(&temp.join(r"Arke drops\1\a.txt"), temp));
+        assert!(in_arke_temp(&temp.join(r"kibaek drops\1\a.txt"), temp));
         assert!(!in_arke_temp(&temp.join("a.txt"), temp));
         assert!(!in_arke_temp(&temp.join(r"Arkeology\a.txt"), temp));
         assert!(!in_arke_temp(Path::new(r"C:\Docs\a.txt"), temp));
@@ -3928,11 +3928,11 @@ fn open_group(files: &[PathBuf]) -> bool {
 }
 
 /// Whether `path` is under Arke's folders in `temp`: `Arke` (holds the remote cache, see
-/// `paths::remote_cache_dir`) or `Arke drops` ([`arke_core::path::key`]), not the folder itself.
+/// `paths::remote_cache_dir`) or `kibaek drops` ([`arke_core::path::key`]), not the folder itself.
 /// Pure.
 fn in_arke_temp(path: &Path, temp: &Path) -> bool {
     let path = arke_core::path::key(path);
-    [crate::paths::APP_DIR, "Arke drops"].iter().any(|name| {
+    [crate::paths::APP_DIR, "kibaek drops"].iter().any(|name| {
         let root = arke_core::path::key(&temp.join(name));
         path != root && arke_core::path::key_within(&path, &root)
     })

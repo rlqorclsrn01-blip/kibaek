@@ -14,6 +14,8 @@ pub(crate) const RELEASES_REPO: &str = env!("ARKE_RELEASES_REPO");
 pub(crate) const SOURCE_URL: &str = "https://github.com/Koimsurai/Arke";
 /// Whose Arke is, in Settings › About; the same words in every language (NOTICE, section 7(b)).
 pub(crate) const COPYRIGHT: &str = "Copyright (C) 2026 Koimsurai";
+/// What this personal copy is made from, in Settings › About.
+pub(crate) const BASED_ON: &str = "Based on Arke by Koimsurai, modified for personal use";
 /// Arke's own notice and license, first in Settings › About › Licenses.
 const NOTICE: &str = include_str!("../../../NOTICE");
 const LICENSE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/LICENSE.z"));

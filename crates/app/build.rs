@@ -99,12 +99,15 @@ fn pack_documents(root: &Path) {
     }
 }
 
+include!("copy_name.rs");
+
 /// The interface texts of `locales/*.yml` for `texts.rs`: `keys.z` with every key, and for each
 /// language a file with its texts in the same order (U+0001 for one it doesn't have), listed in
 /// `languages.rs`. NUL separates them.
 fn pack_interface_texts(manifest: &Path) {
     let dir = manifest.join("locales");
     println!("cargo:rerun-if-changed={}", dir.display());
+    println!("cargo:rerun-if-changed=copy_name.rs");
     let languages = rust_i18n_support::load_locales(&dir.display().to_string(), |_| false);
     let keys: std::collections::BTreeSet<&str> = languages
         .values()
@@ -124,10 +127,15 @@ fn pack_interface_texts(manifest: &Path) {
     let mut code = String::from("&[\n");
     for (language, texts) in &languages {
         let name = format!("{language}.z");
-        let mut texts = keys
+        let texts: Vec<String> = keys
             .iter()
-            .map(|key| texts.get(*key).map_or("\u{1}", String::as_str));
-        pack(&name, &joined(&mut texts));
+            .map(|key| {
+                texts
+                    .get(*key)
+                    .map_or_else(|| "\u{1}".to_owned(), |text| renamed(key, language, text))
+            })
+            .collect();
+        pack(&name, &joined(&mut texts.iter().map(String::as_str)));
         let _ = writeln!(
             code,
             "    ({language:?}, include_bytes!(concat!(env!(\"OUT_DIR\"), \"/{name}\")) as &[u8]),"

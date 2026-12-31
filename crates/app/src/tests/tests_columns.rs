@@ -142,6 +142,38 @@ fn app_wide_columns(cx: &mut VisualTestContext) {
     change_settings(cx, |st| st.remember_folder_views = false);
 }
 
+/// The Modified column shows the days since then in a badge, up to 30, and none with the setting off.
+#[gpui::test]
+fn modified_dates_have_age_badges(cx: &mut TestAppContext) {
+    let days_ago = |days: u64| {
+        let time = std::time::SystemTime::now() - std::time::Duration::from_secs(days * 86_400);
+        Entry::new(format!("{days}.txt"), EntryKind::File, 1, Some(time), 0)
+    };
+    let fs = FakeFs::new();
+    fs.insert_dir(
+        r"C:\ages",
+        vec![days_ago(0), days_ago(3), days_ago(30), days_ago(31)],
+    );
+    let (view, cx) = setup(cx, fs, Arc::default(), r"C:\ages");
+    wait_until(cx, &view, "load", loaded(r"C:\ages"));
+    cx.simulate_resize(gpui::size(px(1600.), px(800.)));
+    app_wide_columns(cx);
+    cx.dispatch_action(crate::explorer::ViewDetails);
+    cx.run_until_parked();
+    let with = crate::prefs::modified_width();
+    for shown in ["age-badge-0", "age-badge-3", "age-badge-30"] {
+        assert!(cx.debug_bounds(shown).is_some(), "{shown}");
+    }
+    assert!(cx.debug_bounds("age-badge-31").is_none(), "too long ago");
+
+    change_settings(cx, |st| st.age_badges = false);
+    view.update(cx, |_, cx| cx.notify());
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("age-badge-3").is_none(), "switched off");
+    assert!(crate::prefs::modified_width() < with, "and takes no room");
+    change_settings(cx, |st| st.age_badges = true);
+}
+
 /// Dragging a header onto another moves it there, saved in settings.
 #[gpui::test]
 fn dragging_a_header_reorders_columns(cx: &mut TestAppContext) {
@@ -598,6 +630,8 @@ fn columns_fit_beside_the_preview_pane(cx: &mut TestAppContext) {
     wait_until(cx, &view, "load", loaded(r"C:\p"));
     change_settings(cx, |st| {
         st.remember_folder_views = false;
+        // The widths below are for a Modified column of a date alone.
+        st.age_badges = false;
         st.preview_pane = true;
         st.preview_width = Some(336);
         st.show_created = true;

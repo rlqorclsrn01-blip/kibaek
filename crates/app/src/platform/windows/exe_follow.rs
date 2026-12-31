@@ -12,7 +12,7 @@
 //! The exe's folder is watched, with the same directory watch a listing uses (nothing polls).
 //! When a change names the exe, or changes were lost, the file system is asked where the open exe
 //! is now (`own_exe::image_now`, one query). A new place is followed only when it is a move of
-//! Arke's own ([`follows`]): an update sets the running exe aside as `arke.exe.old` and puts the
+//! Arke's own ([`follows`]): an update sets the running exe aside as `kibaek.exe.old` and puts the
 //! new version at its path, and the installer sets it aside as `.kept`; those are not moves. Then
 //! the watch goes to the new folder, `own_exe` notes the path for everything that starts or names
 //! the exe from then on, and the caller is told (the folder handler registers the new path).
@@ -121,7 +121,7 @@ fn names_of(at: &Path, known: &Path) -> Vec<String> {
 }
 
 /// Whether the exe the file system has at `now` is Arke's own, moved: its name is still an Arke
-/// exe's (an update sets the running exe aside as `arke.exe.old`, the installer as `.kept`), and
+/// exe's (an update sets the running exe aside as `kibaek.exe.old`, the installer as `.kept`), and
 /// nothing is at the path it was followed at before (`old_still_there`: an update put the new
 /// version there).
 fn follows(now: &Path, old_still_there: bool) -> bool {
@@ -132,7 +132,7 @@ fn follows(now: &Path, old_still_there: bool) -> bool {
 }
 
 /// The name `exe` had before the installer set it aside as `.kept`, when it still has that name:
-/// something refused to give arke.exe back, so the installer started it as it was (#3043).
+/// something refused to give kibaek.exe back, so the installer started it as it was (#3043).
 pub(crate) fn name_before_setup(exe: &Path) -> Option<PathBuf> {
     let before = PathBuf::from(exe.to_str()?.strip_suffix(".kept")?);
     let program = before
@@ -141,7 +141,7 @@ pub(crate) fn name_before_setup(exe: &Path) -> Option<PathBuf> {
     program.then_some(before)
 }
 
-/// Started as `arke.exe.kept` ([`name_before_setup`]): renames the program back to arke.exe as
+/// Started as `kibaek.exe.kept` ([`name_before_setup`]): renames the program back to kibaek.exe as
 /// soon as whatever refuses that lets go, waiting twice as long after each try. [`follow`] sees
 /// the new name, and only then does folder handling name this program again.
 pub(crate) fn take_name_back() {
@@ -151,7 +151,7 @@ pub(crate) fn take_name_back() {
     else {
         return;
     };
-    log::warn!("running as {}: arke.exe can't be had yet", exe.display());
+    log::warn!("running as {}: kibaek.exe can't be had yet", exe.display());
     crate::platform::spawn_thread("take-name-back", move || {
         let mut wait = std::time::Duration::from_secs(1);
         let back = take_back(&exe, &before, || {
@@ -161,9 +161,9 @@ pub(crate) fn take_name_back() {
         log::info!(
             "{}",
             if back {
-                "arke.exe has its name again"
+                "kibaek.exe has its name again"
             } else {
-                "arke.exe is another Arke now"
+                "kibaek.exe is another Arke now"
             }
         );
     });
@@ -176,7 +176,7 @@ fn take_back(exe: &Path, before: &Path, mut wait: impl FnMut()) -> bool {
     while std::fs::File::open(before).is_err() {
         match arke_platform::windows::long_path::rename(exe, before) {
             Ok(_) => return true,
-            Err(err) => log::info!("arke.exe can't be had: {err}"),
+            Err(err) => log::info!("kibaek.exe can't be had: {err}"),
         }
         wait();
     }
@@ -251,15 +251,19 @@ mod tests {
     #[test]
     fn a_program_set_aside_knows_its_name() {
         assert_eq!(
-            name_before_setup(Path::new("D:/Arke/arke.exe.kept")),
-            Some("D:/Arke/arke.exe".into())
+            name_before_setup(Path::new("D:/Arke/kibaek.exe.kept")),
+            Some("D:/Arke/kibaek.exe".into())
         );
-        for other in ["D:/Arke/arke.exe", "D:/Arke/arke.exe.old", "D:/notes.kept"] {
+        for other in [
+            "D:/Arke/kibaek.exe",
+            "D:/Arke/kibaek.exe.old",
+            "D:/notes.kept",
+        ] {
             assert_eq!(name_before_setup(Path::new(other)), None, "{other}");
         }
     }
 
-    /// #3043: a deleted arke.exe that a program still has open is listed, but nobody has the name.
+    /// #3043: a deleted kibaek.exe that a program still has open is listed, but nobody has the name.
     /// It is waited for, and taken once that program lets go.
     #[test]
     fn a_name_that_is_going_away_is_waited_for() {
@@ -267,8 +271,8 @@ mod tests {
         const FILE_FLAG_DELETE_ON_CLOSE: u32 = 0x0400_0000;
         let dir = tempfile::tempdir().unwrap();
         let (kept, exe) = (
-            dir.path().join("arke.exe.kept"),
-            dir.path().join("arke.exe"),
+            dir.path().join("kibaek.exe.kept"),
+            dir.path().join("kibaek.exe"),
         );
         std::fs::write(&kept, "old").unwrap();
         std::fs::write(&exe, "going").unwrap();
@@ -292,13 +296,13 @@ mod tests {
         assert!(!kept.exists());
     }
 
-    /// #3043: an arke.exe that an update put there since stays.
+    /// #3043: an kibaek.exe that an update put there since stays.
     #[test]
     fn a_name_another_arke_has_is_left_to_it() {
         let dir = tempfile::tempdir().unwrap();
         let (kept, exe) = (
-            dir.path().join("arke.exe.kept"),
-            dir.path().join("arke.exe"),
+            dir.path().join("kibaek.exe.kept"),
+            dir.path().join("kibaek.exe"),
         );
         std::fs::write(&kept, "old").unwrap();
         std::fs::write(&exe, "new").unwrap();
@@ -311,17 +315,17 @@ mod tests {
     /// name that isn't Arke's, nor a place where a new version took the old path.
     #[test]
     fn only_a_move_of_arkes_own_is_followed() {
-        let moved = Path::new(r"D:\Tools\arke.exe");
+        let moved = Path::new(r"D:\Tools\kibaek.exe");
         assert!(follows(moved, false));
         assert!(follows(
-            Path::new(r"C:\Users\me\Desktop\arke-0.14.2.exe"),
+            Path::new(r"C:\Users\me\Desktop\kibaek-0.14.2.exe"),
             false
         ));
         assert!(!follows(moved, true), "a new version is at the old path");
         for aside in [
-            r"C:\Users\me\Desktop\arke.exe.old",
-            r"C:\Users\me\Desktop\arke.exe.old3",
-            r"C:\Program Files\Arke\arke.exe.kept",
+            r"C:\Users\me\Desktop\kibaek.exe.old",
+            r"C:\Users\me\Desktop\kibaek.exe.old3",
+            r"C:\Program Files\Arke\kibaek.exe.kept",
             r"C:\Users\me\Desktop\files.exe",
         ] {
             assert!(!follows(Path::new(aside), false), "{aside}");
@@ -338,13 +342,13 @@ mod tests {
         let fs = FakeFs::new();
         fs.insert_dir(&desktop, Vec::new());
         fs.insert_dir(&tools, Vec::new());
-        fs.add_file(&desktop, "arke.exe", 1);
-        let image = Arc::new(FakeImage(Mutex::new(desktop.join("arke.exe"))));
+        fs.add_file(&desktop, "kibaek.exe", 1);
+        let image = Arc::new(FakeImage(Mutex::new(desktop.join("kibaek.exe"))));
         let (tx, moves) = flume::unbounded::<PathBuf>();
         follow(
             Arc::clone(&fs) as Arc<dyn Fs>,
             Arc::clone(&image) as Arc<dyn Image>,
-            desktop.join("arke.exe"),
+            desktop.join("kibaek.exe"),
             move |path| {
                 let _ = tx.send(path.to_path_buf());
             },
@@ -360,10 +364,10 @@ mod tests {
         fs.emit_changed(&desktop, &["notes.txt"]);
 
         // Renamed in its folder.
-        fs.remove(&desktop, "arke.exe");
+        fs.remove(&desktop, "kibaek.exe");
         fs.add_file(&desktop, "arke-portable.exe", 1);
         *image.0.lock() = desktop.join("arke-portable.exe");
-        fs.emit_changed(&desktop, &["arke.exe", "arke-portable.exe"]);
+        fs.emit_changed(&desktop, &["kibaek.exe", "arke-portable.exe"]);
         assert_eq!(next(), desktop.join("arke-portable.exe"));
         assert_eq!(
             fs.watcher_count(&desktop),
@@ -393,13 +397,13 @@ mod tests {
         // and it is the first move told since, so the update's was not.
         fs.remove(&tools, "arke-portable.exe");
         fs.remove(&tools, "arke-portable.exe.old");
-        fs.add_file(&tools, "arke.exe", 1);
-        *image.0.lock() = tools.join("arke.exe");
-        fs.emit_changed(&tools, &["arke-portable.exe.old", "arke.exe"]);
-        assert_eq!(next(), tools.join("arke.exe"));
+        fs.add_file(&tools, "kibaek.exe", 1);
+        *image.0.lock() = tools.join("kibaek.exe");
+        fs.emit_changed(&tools, &["arke-portable.exe.old", "kibaek.exe"]);
+        assert_eq!(next(), tools.join("kibaek.exe"));
 
         // Lost changes make it look too.
-        fs.remove(&tools, "arke.exe");
+        fs.remove(&tools, "kibaek.exe");
         fs.add_file(&tools, "arke-2.exe", 1);
         *image.0.lock() = tools.join("arke-2.exe");
         fs.emit(&tools, &WatchEvent::Rescan);

@@ -9,7 +9,7 @@
 //! administrator, so such a program (Task Manager's "Open file location", an editor started as
 //! administrator) got "Class not registered" from the folder verbs, which name Arke's class. The
 //! class under `HKLM\Software\Classes` reaches those callers too; its AppID's `RunAs` "Interactive
-//! User" makes COM start `arke.exe` as the signed-in user, never as administrator.
+//! User" makes COM start `kibaek.exe` as the signed-in user, never as administrator.
 //!
 //! The installer writes these values for an all-users install (`installer/arke.iss`), and they
 //! are its own. For any other copy Arke writes the same values itself, from a short run of its
@@ -18,7 +18,7 @@
 //!
 //! Keys here are relative to `HKEY_LOCAL_MACHINE`, through the same [`Registry`] trait as the
 //! per-user registration. On their own the values open nothing: only the folder verbs of an
-//! account with "Open folders in Arke" on name the class.
+//! account with "Open folders in kibaek" on name the class.
 
 use std::path::Path;
 
@@ -30,9 +30,9 @@ pub const RUN_AS: &str = "Interactive User";
 /// installer's).
 pub const MARK_VALUE: &str = "RegisteredBy";
 /// [`MARK_VALUE`]'s text.
-pub const MARK: &str = "Open folders in Arke";
+pub const MARK: &str = "Open folders in kibaek";
 /// The class's name, as the installer writes it.
-const NAME: &str = "Arke";
+const NAME: &str = "kibaek";
 
 /// `Software\Classes\CLSID\{class}`.
 fn class_key() -> String {
@@ -228,11 +228,11 @@ mod tests {
     use super::super::MemoryRegistry;
     use super::*;
 
-    const EXE: &str = r"C:\Users\me\Tools\Arke\arke.exe";
+    const EXE: &str = r"C:\Users\me\Tools\Arke\kibaek.exe";
     const SERVER: &str =
-        r"Software\Classes\CLSID\{8F3B6C21-4E7A-4D2B-9C5E-A1D04F7E3340}\LocalServer32";
-    const CLASS: &str = r"Software\Classes\CLSID\{8F3B6C21-4E7A-4D2B-9C5E-A1D04F7E3340}";
-    const APP_ID: &str = r"Software\Classes\AppID\{8F3B6C21-4E7A-4D2B-9C5E-A1D04F7E3340}";
+        r"Software\Classes\CLSID\{DC00A348-5B82-47F6-888A-626CA8B36895}\LocalServer32";
+    const CLASS: &str = r"Software\Classes\CLSID\{DC00A348-5B82-47F6-888A-626CA8B36895}";
+    const APP_ID: &str = r"Software\Classes\AppID\{DC00A348-5B82-47F6-888A-626CA8B36895}";
 
     fn exe() -> &'static Path {
         Path::new(EXE)
@@ -249,7 +249,7 @@ mod tests {
 
     /// What `installer/arke.iss` writes for an all-users install at `exe`.
     fn installer(reg: &MemoryRegistry, exe: &str) {
-        reg.put(CLASS, "", "Arke");
+        reg.put(CLASS, "", "kibaek");
         reg.put(CLASS, "AppID", ARKE_CLSID);
         reg.put(SERVER, "", &format!("\"{exe}\""));
         reg.put(APP_ID, "RunAs", RUN_AS);
@@ -298,7 +298,7 @@ mod tests {
         let reg = machine();
         installer(&reg, EXE);
         assert_eq!(read(&reg, exe(), THERE), Machine::This { ours: false });
-        let installed = r"C:\Program Files\Arke\arke.exe";
+        let installed = r"C:\Program Files\Arke\kibaek.exe";
         installer(&reg, installed);
         let before = reg.snapshot();
         let state = read(&reg, exe(), THERE);
@@ -319,7 +319,7 @@ mod tests {
     #[test]
     fn the_registration_of_another_copy_is_pointed_here_but_not_removed() {
         let reg = machine();
-        let other = Path::new(r"D:\Apps\arke-0.11.0.exe");
+        let other = Path::new(r"D:\Apps\kibaek-0.11.0.exe");
         register(&reg, other).unwrap();
         let state = read(&reg, exe(), THERE);
         assert_eq!(state, Machine::Other { ours: true });
@@ -351,7 +351,7 @@ mod tests {
     fn refuses_what_com_could_not_start_safely() {
         let reg = machine();
         for bad in [
-            r"arke.exe",
+            r"kibaek.exe",
             r"C:\Tools\arke.bat",
             r#"C:\Tools\ar"ke.exe"#,
             r"\\?\",

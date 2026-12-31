@@ -169,6 +169,23 @@ mod tests {
 
     use super::*;
 
+    include!("../copy_name.rs");
+
+    /// The texts name this copy, with the Korean particle its last sound takes; those about the
+    /// original Arke keep its name.
+    #[test]
+    fn texts_name_this_copy() {
+        let ko = |key: &str| Packed.translate("ko", key).unwrap().into_owned();
+        assert_eq!(
+            ko("uninstall.summary_ok"),
+            "이 PC에서 kibaek을 제거했습니다."
+        );
+        assert_eq!(ko("settings.takeover"), "kibaek에서 폴더 열기");
+        assert!(ko("settings.star_on_github").contains("Arke"));
+        let en = Packed.translate("en", "onboarding.welcome").unwrap();
+        assert!(en.contains("kibaek") && !en.contains("Arke"), "{en}");
+    }
+
     /// Every text of `locales/*.yml` comes out as written there, in every language; on Linux a
     /// text that has a Linux wording comes out as that.
     #[test]
@@ -196,6 +213,7 @@ mod tests {
                 } else {
                     text
                 };
+                let expected = renamed(key, &locale, expected);
                 assert_eq!(
                     Packed.translate(&locale, key).as_deref(),
                     Some(expected.as_str()),

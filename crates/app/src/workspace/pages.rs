@@ -612,7 +612,7 @@ impl Workspace {
         if explorer.display_path().is_some() || explorer.shows_shelf() {
             format!("{} - Arke", explorer.tab_title())
         } else {
-            "Arke".into()
+            "kibaek".into()
         }
     }
 

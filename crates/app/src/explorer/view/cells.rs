@@ -848,6 +848,47 @@ pub(crate) fn date_cell(text: SharedString, width: Pixels) -> gpui::Div {
         .child(text)
 }
 
+/// The Modified column's cell: [`date_cell`] after a colored badge with the days since then
+/// ("3d"). `days` is `None` with the badges off; a date that gets no badge keeps its place, so the
+/// dates stay in line.
+pub(in crate::explorer) fn modified_cell(
+    days: Option<i64>,
+    text: SharedString,
+    width: Pixels,
+) -> gpui::Div {
+    let Some(days) = days else {
+        return date_cell(text, width);
+    };
+    let badge = div()
+        .flex_none()
+        .w(crate::prefs::age_badge_width())
+        .mr(theme::s_8())
+        .when_some(theme::age_badge(days), |d, (fill, ink)| {
+            d.debug_selector(move || format!("age-badge-{days}"))
+                .px(theme::s_4())
+                .rounded(theme::r_4())
+                .bg(fill)
+                .text_color(ink)
+                .text_right()
+                .truncate()
+                .child(SharedString::from(if days == 0 {
+                    t!("group.today").into_owned()
+                } else {
+                    t!("cell.age_days", count = days).into_owned()
+                }))
+        });
+    div()
+        .w(width)
+        .flex_none()
+        .flex()
+        .items_center()
+        .overflow_hidden()
+        .text_size(theme::fs_12())
+        .text_color(theme::text_muted())
+        .child(badge)
+        .child(div().flex_1().min_w_0().truncate().child(text))
+}
+
 #[cfg(test)]
 mod whole_pc_hit_tests {
     use std::path::{Path, PathBuf};

@@ -1413,6 +1413,10 @@ const SHARED_STATE: &[(&str, &str)] = &[
         "asked when an archive is opened; never drawn",
     ),
     (
+        "prefs.rs AGE_BADGES",
+        "display preference: set only in prefs::apply, which bumps prefs::Revision",
+    ),
+    (
         "prefs.rs FULL_DATES",
         "display preference: set only in prefs::apply, which bumps prefs::Revision",
     ),

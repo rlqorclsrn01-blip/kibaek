@@ -1220,7 +1220,7 @@ fn a_new_version_that_cant_start_is_rolled_back(cx: &mut TestAppContext) {
     assert!(!dir.join("arke.exe.old").exists());
     match cx.update(|_, cx| UpdateState::get(cx)) {
         UpdateState::Failed(message) => {
-            assert!(message.contains("arke.exe"), "{message}");
+            assert!(message.contains("kibaek.exe"), "{message}");
         }
         other => panic!("{other:?}"),
     }

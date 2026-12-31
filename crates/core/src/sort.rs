@@ -268,6 +268,12 @@ pub enum DateSection {
 }
 
 impl DayBuckets {
+    /// Whole local days from `t` to today: 0 today, 1 yesterday; negative for a later day.
+    #[must_use]
+    pub fn days_since(self, t: std::time::SystemTime) -> i64 {
+        self.day - unix_secs(t).saturating_add(self.offset).div_euclid(86_400)
+    }
+
     /// The section `t` falls in.
     #[must_use]
     pub fn section(self, t: Option<std::time::SystemTime>) -> DateSection {
@@ -1424,6 +1430,26 @@ mod tests {
             assert_eq!(civil_from_days(days_from_civil(y, m, d)), (y, m, d));
         }
         assert_eq!(days_from_civil(1970, 1, 1), 0);
+    }
+
+    #[test]
+    fn days_since_counts_local_days() {
+        use std::time::{Duration, SystemTime};
+        // Local midnight of day 20 is 15:00 UTC the day before (Korea, UTC+9).
+        let today = DayBuckets {
+            day: 20,
+            offset: 9 * 3600,
+        };
+        let at = |secs: u64| SystemTime::UNIX_EPOCH + Duration::from_secs(secs);
+        let midnight = 20 * 86_400 - 9 * 3600;
+        assert_eq!(today.days_since(at(midnight)), 0);
+        assert_eq!(
+            today.days_since(at(midnight - 1)),
+            1,
+            "last night is yesterday"
+        );
+        assert_eq!(today.days_since(at(midnight - 7 * 86_400)), 7);
+        assert_eq!(today.days_since(at(midnight + 86_400)), -1, "tomorrow");
     }
 
     /// The sections follow time: every later day is in the same section or a later one.

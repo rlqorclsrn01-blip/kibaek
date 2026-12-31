@@ -1,10 +1,15 @@
-# Builds arke.exe (x64) for personal use. Runs by hand only (Actions > build exe > Run workflow):
+# Builds kibaek.exe (x64), this personal copy of Arke. Runs by hand only (Actions > build exe > Run workflow):
 # Windows minutes of a private repository count against the account's free quota.
 # No ARKE_* build settings, so it is a dev build and never updates itself to the official release.
 name: build exe
 
 on:
   workflow_dispatch:
+    inputs:
+      beside_arke:
+        description: Also try it next to the official Arke, both running at once
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -26,7 +31,7 @@ jobs:
           shared-key: my-build
           workspaces: ". -> target/dist"
       # Thin LTO, as in upstream's perf.yml: a slightly bigger exe for about half the build time.
-      - name: build arke.exe
+      - name: build kibaek.exe
         env:
           CARGO_TARGET_DIR: target/dist
           CARGO_PROFILE_RELEASE_LTO: thin
@@ -36,24 +41,51 @@ jobs:
       - name: collect
         shell: bash
         run: |
-          mkdir -p out/my-arke
-          cp target/dist/release/arke.exe LICENSE NOTICE out/my-arke/
-          touch out/my-arke/portable
-          ls -l out/my-arke
-          sha256sum out/my-arke/arke.exe
+          mkdir -p out/kibaek
+          cp target/dist/release/arke.exe out/kibaek/kibaek.exe
+          cp LICENSE NOTICE out/kibaek/
+          touch out/kibaek/portable
+          ls -l out/kibaek
+          sha256sum out/kibaek/kibaek.exe
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: my-arke
+          name: kibaek
           path: out/
           if-no-files-found: error
           retention-days: 14
       - name: starts and stays open
         shell: pwsh
         run: |
-          Copy-Item out/my-arke "$env:RUNNER_TEMP/try" -Recurse
-          $p = Start-Process "$env:RUNNER_TEMP/try/arke.exe" -PassThru
+          Copy-Item out/kibaek "$env:RUNNER_TEMP/try" -Recurse
+          $p = Start-Process "$env:RUNNER_TEMP/try/kibaek.exe" -PassThru
           Start-Sleep -Seconds 15
           $p.Refresh()
-          if ($p.HasExited) { throw "arke.exe closed with exit code $($p.ExitCode)" }
+          if ($p.HasExited) { throw "kibaek.exe closed with exit code $($p.ExitCode)" }
           "Running, window title: '$($p.MainWindowTitle)', handle: $($p.MainWindowHandle)"
           Stop-Process -Id $p.Id -Force
+      # Both windows stay open, and neither writes into the other's settings.
+      - name: runs beside the official Arke
+        if: inputs.beside_arke
+        shell: pwsh
+        run: |
+          $dir = "$env:RUNNER_TEMP/official"
+          New-Item -ItemType Directory $dir | Out-Null
+          Invoke-WebRequest "https://github.com/Koimsurai/Arke/releases/download/v0.15.2/arke.exe" -OutFile "$dir/arke.exe"
+          Remove-Item "$env:RUNNER_TEMP/try/data" -Recurse -Force -ErrorAction SilentlyContinue
+          $arke = Start-Process "$dir/arke.exe" -PassThru
+          Start-Sleep -Seconds 10
+          $before = Get-ChildItem "$env:APPDATA/Arke" -Recurse -File | Get-FileHash | ForEach-Object { "$($_.Path) $($_.Hash)" }
+          $mine = Start-Process "$env:RUNNER_TEMP/try/kibaek.exe" -PassThru
+          Start-Sleep -Seconds 15
+          $arke.Refresh(); $mine.Refresh()
+          "Arke:   exited $($arke.HasExited), title '$($arke.MainWindowTitle)'"
+          "kibaek: exited $($mine.HasExited), title '$($mine.MainWindowTitle)'"
+          $after = Get-ChildItem "$env:APPDATA/Arke" -Recurse -File | Get-FileHash | ForEach-Object { "$($_.Path) $($_.Hash)" }
+          "Arke's settings files before:"; $before
+          "and after:"; $after
+          "kibaek's data folder:"; (Get-ChildItem "$env:RUNNER_TEMP/try/data" -Recurse -File).FullName
+          "Folders named kibaek in the profile: $((Test-Path "$env:APPDATA/kibaek"), (Test-Path "$env:LOCALAPPDATA/kibaek"))"
+          $bad = $arke.HasExited -or $mine.HasExited -or -not (Test-Path "$env:RUNNER_TEMP/try/data")
+          if (-not $arke.HasExited) { Stop-Process -Id $arke.Id -Force }
+          if (-not $mine.HasExited) { Stop-Process -Id $mine.Id -Force }
+          if ($bad) { throw "they don't run side by side" }
