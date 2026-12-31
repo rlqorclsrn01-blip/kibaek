@@ -61,6 +61,7 @@ jobs:
           Start-Sleep -Seconds 15
           $p.Refresh()
           if ($p.HasExited) { throw "kibaek.exe closed with exit code $($p.ExitCode)" }
+          if ($p.MainWindowTitle -notmatch 'kibaek$') { throw "window title: '$($p.MainWindowTitle)'" }
           "Running, window title: '$($p.MainWindowTitle)', handle: $($p.MainWindowHandle)"
           Stop-Process -Id $p.Id -Force
       # Both windows stay open, and neither writes into the other's settings.
@@ -73,7 +74,8 @@ jobs:
           Invoke-WebRequest "https://github.com/Koimsurai/Arke/releases/download/v0.15.2/arke.exe" -OutFile "$dir/arke.exe"
           Remove-Item "$env:RUNNER_TEMP/try/data" -Recurse -Force -ErrorAction SilentlyContinue
           $arke = Start-Process "$dir/arke.exe" -PassThru
-          Start-Sleep -Seconds 10
+          # Its first files are written some seconds after the start; only then can a change be told.
+          Start-Sleep -Seconds 40
           $before = Get-ChildItem "$env:APPDATA/Arke" -Recurse -File | Get-FileHash | ForEach-Object { "$($_.Path) $($_.Hash)" }
           $mine = Start-Process "$env:RUNNER_TEMP/try/kibaek.exe" -PassThru
           Start-Sleep -Seconds 15
@@ -81,8 +83,8 @@ jobs:
           "Arke:   exited $($arke.HasExited), title '$($arke.MainWindowTitle)'"
           "kibaek: exited $($mine.HasExited), title '$($mine.MainWindowTitle)'"
           $after = Get-ChildItem "$env:APPDATA/Arke" -Recurse -File | Get-FileHash | ForEach-Object { "$($_.Path) $($_.Hash)" }
-          "Arke's settings files before:"; $before
-          "and after:"; $after
+          "Arke's settings files:"; $before
+          "changed while kibaek ran: $(if (Compare-Object $before $after) { 'yes'; $after } else { 'none' })"
           "kibaek's data folder:"; (Get-ChildItem "$env:RUNNER_TEMP/try/data" -Recurse -File).FullName
           "Folders named kibaek in the profile: $((Test-Path "$env:APPDATA/kibaek"), (Test-Path "$env:LOCALAPPDATA/kibaek"))"
           $bad = $arke.HasExited -or $mine.HasExited -or -not (Test-Path "$env:RUNNER_TEMP/try/data")
