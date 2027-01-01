@@ -2499,7 +2499,9 @@ mod tests {
             )
             .is_none()
         );
-        assert!(is_tarball(Path::new("/u/kibaek-0.14.0-linux-x86_64.tar.gz")));
+        assert!(is_tarball(Path::new(
+            "/u/kibaek-0.14.0-linux-x86_64.tar.gz"
+        )));
         assert!(!is_tarball(Path::new(r"C:\u\kibaek-0.14.0.exe")));
         assert!(!is_setup(Path::new("/u/kibaek-0.14.0-linux-x86_64.tar.gz")));
     }
@@ -2992,7 +2994,11 @@ mod tests {
         };
         let gone = |file: &Path| !file.exists() && !signature_path(file).exists();
 
-        let good = signed("kibaek-0.9.0.exe", b"new arke", ("kibaek-0.9.0.exe", "0.9.0"));
+        let good = signed(
+            "kibaek-0.9.0.exe",
+            b"new arke",
+            ("kibaek-0.9.0.exe", "0.9.0"),
+        );
         let held = check_download_with(&good, ".exe", &verify).unwrap();
         #[cfg(windows)]
         {
@@ -3029,7 +3035,11 @@ mod tests {
         assert!(check_download_with(&good, ".exe", &verify).is_err());
         assert!(gone(&good));
         // Signed, but for another version than its name says.
-        let renamed = signed("kibaek-2.0.0.exe", b"new arke", ("kibaek-0.9.0.exe", "0.9.0"));
+        let renamed = signed(
+            "kibaek-2.0.0.exe",
+            b"new arke",
+            ("kibaek-0.9.0.exe", "0.9.0"),
+        );
         assert!(check_download_with(&renamed, ".exe", &verify).is_err());
         assert!(gone(&renamed));
         // Not a download of this copy's kind.

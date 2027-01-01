@@ -202,7 +202,12 @@ pub(crate) fn available_in(version: &str, localized: Option<&str>) -> Option<Rel
 /// Release asset name of the changelog in `lang` as it was when `version` was released
 /// (`cargo xtask publish` uploads and signs it). `None` for English, whose notes come on their own.
 fn localized_changelog_asset(lang: &str, version: &str) -> Option<String> {
-    (lang != "en").then(|| format!("{}-{version}-changelog.{lang}.md", crate::update::ASSET_NAME))
+    (lang != "en").then(|| {
+        format!(
+            "{}-{version}-changelog.{lang}.md",
+            crate::update::ASSET_NAME
+        )
+    })
 }
 
 /// Fetches the changelog in `lang` from the release of `version`, once its signature checks out
