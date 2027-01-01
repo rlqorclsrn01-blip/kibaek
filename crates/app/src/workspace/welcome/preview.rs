@@ -42,6 +42,7 @@ pub(super) struct Shape {
     iso_dates: bool,
     age_badges: bool,
     decimal_sizes: bool,
+    row_height: u8,
     /// The sidebar has folder groups, and This PC folded to its heading.
     groups: bool,
     this_pc_folded: bool,
@@ -60,6 +61,7 @@ impl Shape {
             full_dates: s.full_dates,
             iso_dates: s.iso_dates,
             age_badges: s.age_badges,
+            row_height: s.row_height(),
             groups: s.has_folder_groups(),
             this_pc_folded: s.collapsed_sections.contains(&SidebarSection::ThisPc),
             decimal_sizes: s.decimal_sizes,
@@ -122,7 +124,6 @@ const WINDOW: Size<f32> = Size {
 };
 const SIDEBAR_W: f32 = 248.;
 const BAR_H: f32 = 44.;
-const ROW_H: f32 = 32.;
 
 /// The sample folder's items as Arke lists them.
 pub(super) fn sample(now: SystemTime) -> Vec<Entry> {
@@ -667,7 +668,7 @@ fn details(z: &Zoom, shape: Shape, items: &[Entry]) -> Div {
     });
     let rows = ordered(shape, items).into_iter().map(|entry| {
         row()
-            .h(z.px(ROW_H))
+            .h(z.px(f32::from(shape.row_height)))
             .child(entry_icon(entry, z.px(16.)))
             .children(columns.iter().enumerate().map(|(ix, (_, width, text))| {
                 let color = if ix == 0 {

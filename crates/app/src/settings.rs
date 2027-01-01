@@ -1522,7 +1522,7 @@ pub(crate) struct Settings {
 
 impl Settings {
     /// kibaek's own way of working, which a first start gets: tabs on top, a double click on empty
-    /// space goes up, smaller text, one empty folder group called `group` and This PC folded. Not
+    /// space goes up, smaller text, 24 px rows, one empty folder group called `group` and This PC folded. Not
     /// [`Settings::default`]: a file without one of these keys keeps what it had.
     pub(crate) fn kibaek(group: &str) -> Self {
         let mut s = Self {
@@ -1532,6 +1532,7 @@ impl Settings {
             collapsed_sections: vec![SidebarSection::ThisPc],
             ..Self::default()
         };
+        s.set_row_height(24);
         s.add_folder_group(group);
         s
     }
@@ -4703,7 +4704,7 @@ mod tests {
         let new = Settings::kibaek("Group");
         assert_eq!(new.tab_layout, TabLayout::Horizontal);
         assert!(new.double_click_up && new.iso_dates);
-        assert_eq!(new.text_size, Some(90));
+        assert_eq!((new.text_size, new.row_height()), (Some(90), 24));
         assert_eq!(new.collapsed_sections, [SidebarSection::ThisPc]);
         let groups = new.groups_of_folders();
         assert!(groups.len() == 1 && groups[0].items.is_empty() && !groups[0].collapsed);
@@ -4717,7 +4718,7 @@ mod tests {
         let kept = file::decode(br#"{"version": 1, "iso_dates": true}"#).unwrap();
         assert_eq!(kept.tab_layout, Settings::default().tab_layout);
         assert!(!kept.double_click_up && kept.collapsed_sections.is_empty());
-        assert_eq!(kept.text_size, None);
+        assert_eq!((kept.text_size, kept.row_height()), (None, 32));
     }
 
     #[test]

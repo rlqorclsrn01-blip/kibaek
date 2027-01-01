@@ -245,6 +245,7 @@ fn as_it_comes(s: &Settings) -> bool {
     let fresh = Settings::built_in();
     s.double_click_up == fresh.double_click_up
         && s.text_size == fresh.text_size
+        && s.row_height() == fresh.row_height()
         && SOURCES
             .into_iter()
             .flatten()
