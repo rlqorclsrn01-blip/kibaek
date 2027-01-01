@@ -6,7 +6,7 @@ Windows용 파일 탐색기입니다. [Koimsurai의 Arke](https://github.com/Koi
 
 ## 설치와 업데이트
 
-[최신 버전](https://github.com/rlqorclsrn01-blip/my-arke/releases/latest)에서 `kibaek-…-setup.exe`를 받아 실행합니다. 그 뒤로는 kibaek이 새 버전을 직접 찾아 설치합니다. 설정 > 정보 및 업데이트에서 바로 확인할 수도 있습니다.
+[최신 버전](https://github.com/rlqorclsrn01-blip/kibaek/releases/latest)에서 `kibaek-…-setup.exe`를 받아 실행합니다. 그 뒤로는 kibaek이 새 버전을 직접 찾아 설치합니다. 설정 > 정보 및 업데이트에서 바로 확인할 수도 있습니다.
 
 ## 원본과 다른 점
 
@@ -15,7 +15,7 @@ Windows용 파일 탐색기입니다. [Koimsurai의 Arke](https://github.com/Koi
 - 이름을 붙인 창을 저장해 두고 다시 엽니다.
 - 이름, 아이콘, 설치 위치, 설정 폴더, 업데이트 경로가 원본과 달라서 원본 Arke와 함께 설치할 수 있습니다.
 
-자세한 변경 내용은 [커밋 기록](https://github.com/rlqorclsrn01-blip/my-arke/commits)에 있습니다. 저장소의 나머지 문서는 원본 Arke의 문서입니다.
+자세한 변경 내용은 [커밋 기록](https://github.com/rlqorclsrn01-blip/kibaek/commits)에 있습니다. 저장소의 나머지 문서는 원본 Arke의 문서입니다.
 
 ## 라이선스
 

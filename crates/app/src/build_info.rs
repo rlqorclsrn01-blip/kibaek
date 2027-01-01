@@ -11,7 +11,7 @@ pub(crate) const COMMIT: &str = env!("ARKE_COMMIT");
 /// GitHub repo with releases (`owner/name`); empty disables update checks
 pub(crate) const RELEASES_REPO: &str = env!("ARKE_RELEASES_REPO");
 /// Where this copy's source code is published (Settings › About › Source code).
-pub(crate) const SOURCE_URL: &str = "https://github.com/rlqorclsrn01-blip/my-arke";
+pub(crate) const SOURCE_URL: &str = "https://github.com/rlqorclsrn01-blip/kibaek";
 /// The original Arke, for "Star Arke on GitHub".
 pub(crate) const ORIGINAL_URL: &str = "https://github.com/Koimsurai/Arke";
 /// Whose Arke is, in Settings › About; the same words in every language (NOTICE, section 7(b)).
