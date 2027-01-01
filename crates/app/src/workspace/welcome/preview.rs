@@ -14,10 +14,10 @@ use arke_core::{Entry, EntryKind};
 use gpui::{Div, Pixels, Rgba, Size, div, prelude::*, px, svg};
 
 use crate::assets::Icon;
-use crate::explorer::{ViewMode, entry_icon, typed_icon};
+use crate::explorer::{Age, ViewMode, entry_icon, typed_icon};
 use crate::onboarding::{Item, Takeover};
 use crate::platform::SystemShell;
-use crate::settings::{FolderOrder, Settings, TabLayout};
+use crate::settings::{FolderOrder, Settings, SidebarSection, TabLayout};
 use crate::shell::Shell as _;
 use crate::theme;
 
@@ -39,11 +39,17 @@ pub(super) struct Shape {
     type_column: bool,
     attributes_column: bool,
     full_dates: bool,
+    iso_dates: bool,
+    age_badges: bool,
     decimal_sizes: bool,
+    row_height: u8,
+    /// The sidebar has folder groups, and This PC folded to its heading.
+    groups: bool,
+    this_pc_folded: bool,
 }
 
 impl Shape {
-    pub(super) const fn of(s: &Settings) -> Self {
+    pub(super) fn of(s: &Settings) -> Self {
         Self {
             tabs: s.tab_layout,
             view: s.default_view,
@@ -53,6 +59,11 @@ impl Shape {
             type_column: s.show_type,
             attributes_column: s.show_attributes,
             full_dates: s.full_dates,
+            iso_dates: s.iso_dates,
+            age_badges: s.age_badges,
+            row_height: s.row_height(),
+            groups: s.has_folder_groups(),
+            this_pc_folded: s.collapsed_sections.contains(&SidebarSection::ThisPc),
             decimal_sizes: s.decimal_sizes,
         }
     }
@@ -113,7 +124,6 @@ const WINDOW: Size<f32> = Size {
 };
 const SIDEBAR_W: f32 = 248.;
 const BAR_H: f32 = 44.;
-const ROW_H: f32 = 32.;
 
 /// The sample folder's items as Arke lists them.
 pub(super) fn sample(now: SystemTime) -> Vec<Entry> {
@@ -297,7 +307,7 @@ fn window(shape: Shape, items: &[Entry], k: f32) -> Div {
                 .flex_1()
                 .min_h_0()
                 .flex()
-                .child(sidebar(&z, !on_top))
+                .child(sidebar(&z, shape))
                 .child(content),
         )
 }
@@ -365,7 +375,8 @@ fn folder_icon(size: Pixels) -> impl IntoElement {
     crate::explorer::kind_icon(FileKind::Folder, size)
 }
 
-fn sidebar(z: &Zoom, tabs: bool) -> Div {
+fn sidebar(z: &Zoom, shape: Shape) -> Div {
+    let tabs = shape.tabs != TabLayout::Horizontal;
     let ink = theme::text();
     let head = |icon: Icon, text: String| {
         div()
@@ -419,6 +430,27 @@ fn sidebar(z: &Zoom, tabs: bool) -> Div {
         .child(head(Icon::KfHome, t!("home.title").into_owned()))
         .child(head(Icon::Pin, t!("sidebar.favorites").into_owned()).mt(z.px(10.)))
         .child(div().flex().children(tiles))
+        .when(shape.this_pc_folded, |d| {
+            d.child(head(Icon::Drive, t!("sidebar.this_pc").into_owned()).mt(z.px(10.)))
+        })
+        .when(shape.groups, |d| {
+            d.child(
+                div()
+                    .mt(z.px(10.))
+                    .rounded(z.px(8.))
+                    .border_1()
+                    .border_color(theme::line())
+                    .bg(theme::tray())
+                    .h(z.px(36.))
+                    .px(z.px(12.))
+                    .flex()
+                    .items_center()
+                    .child(
+                        z.text(t!("sidebar.first_group").into_owned(), 13., theme::signal())
+                            .font_weight(theme::FW_STRONG),
+                    ),
+            )
+        })
         .when(tabs, |d| {
             d.child(head(Icon::TabsSide, t!("sidebar.tabs").into_owned()).mt(z.px(10.)))
                 .children(rows)
@@ -546,27 +578,7 @@ fn name_of(shape: Shape, entry: &Entry) -> String {
 type Column = (String, Option<f32>, fn(Shape, &Entry) -> String);
 
 fn columns(shape: Shape) -> Vec<Column> {
-    let mut columns: Vec<Column> = vec![
-        (t!("col.name").into_owned(), None, name_of),
-        (
-            t!("col.modified").into_owned(),
-            Some(if shape.full_dates { 190. } else { 150. }),
-            |shape, entry| {
-                entry.modified.map_or_default(|time| {
-                    if shape.full_dates {
-                        SystemShell.format_time(time)
-                    } else {
-                        SystemShell.format_time_short(time)
-                    }
-                })
-            },
-        ),
-    ];
-    if shape.type_column {
-        columns.push((t!("col.type").into_owned(), Some(165.), |_, entry| {
-            arke_core::format::type_label(entry)
-        }));
-    }
+    let mut columns: Vec<Column> = vec![(t!("col.name").into_owned(), None, name_of)];
     if shape.extension_column {
         columns.push((
             t!("col.extension").into_owned(),
@@ -576,6 +588,32 @@ fn columns(shape: Shape) -> Vec<Column> {
                 ext => format!(".{ext}"),
             },
         ));
+    }
+    columns.push((
+        t!("col.modified").into_owned(),
+        Some(if shape.age_badges {
+            200.
+        } else if shape.full_dates {
+            190.
+        } else {
+            150.
+        }),
+        |shape, entry| {
+            entry.modified.map_or_default(|time| {
+                if shape.iso_dates {
+                    SystemShell.format_time_iso(time)
+                } else if shape.full_dates {
+                    SystemShell.format_time(time)
+                } else {
+                    SystemShell.format_time_short(time)
+                }
+            })
+        },
+    ));
+    if shape.type_column {
+        columns.push((t!("col.type").into_owned(), Some(165.), |_, entry| {
+            arke_core::format::type_label(entry)
+        }));
     }
     if shape.attributes_column {
         columns.push((
@@ -605,6 +643,7 @@ fn columns(shape: Shape) -> Vec<Column> {
 fn details(z: &Zoom, shape: Shape, items: &[Entry]) -> Div {
     let columns = columns(shape);
     let last = columns.len() - 1;
+    let modified = (1..last).find(|ix| columns[*ix].0 == t!("col.modified"));
     // A cell: the name takes the room left, the size is at its right.
     let cell = |ix: usize, width: Option<f32>, text: String, color: Rgba| {
         let cell = z.text(text, 12.5, color);
@@ -629,7 +668,7 @@ fn details(z: &Zoom, shape: Shape, items: &[Entry]) -> Div {
     });
     let rows = ordered(shape, items).into_iter().map(|entry| {
         row()
-            .h(z.px(ROW_H))
+            .h(z.px(f32::from(shape.row_height)))
             .child(entry_icon(entry, z.px(16.)))
             .children(columns.iter().enumerate().map(|(ix, (_, width, text))| {
                 let color = if ix == 0 {
@@ -637,7 +676,14 @@ fn details(z: &Zoom, shape: Shape, items: &[Entry]) -> Div {
                 } else {
                     theme::text_muted()
                 };
-                cell(ix, *width, text(shape, entry), color)
+                let text = text(shape, entry);
+                let badge = (shape.age_badges && Some(ix) == modified)
+                    .then(|| entry.modified.and_then(Age::of))
+                    .flatten();
+                match badge {
+                    Some(age) => age_cell(z, age, text, *width, color),
+                    None => cell(ix, *width, text, color),
+                }
             }))
     });
     div()
@@ -648,6 +694,26 @@ fn details(z: &Zoom, shape: Shape, items: &[Entry]) -> Div {
         .flex_col()
         .child(row().h(z.px(30.)).children(heads))
         .children(rows)
+}
+
+/// A modified date after its age badge, as the list draws it.
+fn age_cell(z: &Zoom, age: Age, text: String, width: Option<f32>, color: Rgba) -> Div {
+    let (fill, ink) = theme::age_badge(age.minutes);
+    div()
+        .flex_none()
+        .w(z.px(width.unwrap_or_default()))
+        .flex()
+        .items_center()
+        .gap(z.px(8.))
+        .child(
+            div()
+                .flex_none()
+                .w(z.px(48.))
+                .px(z.px(3.))
+                .bg(Rgba { a: 0.8, ..fill })
+                .child(z.text(age.text().into_owned(), 11., ink).text_right()),
+        )
+        .child(z.text(text, 12.5, color).flex_1().min_w_0())
 }
 
 fn icons(z: &Zoom, shape: Shape, items: &[Entry]) -> Div {

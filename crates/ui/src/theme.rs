@@ -377,9 +377,11 @@ line_box!(h_row_tight, 28.);
 line_box!(h_row_comfortable, 40.);
 
 /// Sidebar rows (folders, places, tabs, the Shelf, Home and Settings): compact rows in compact
-/// density (#438), the standard height otherwise. Section headings keep [`h_row`].
+/// density (#438), and as much taller as the list's above it. Section headings keep [`h_row`].
 pub fn h_row_side() -> Pixels {
-    height_for_text(for_room(24., 32., 32.), 1., 14.)
+    // Half pixels at 100%; below compact they shrink with the list's.
+    let base = (for_room(24., 32., 38.) * 2.).round() / 2. - (21. - row_px()).max(0.);
+    height_for_text(base, 1., 14.)
 }
 
 /// The strip between two sidebar sections, a hairline across its middle: a little more room
@@ -506,12 +508,27 @@ fn by_room(compact: f32, standard: f32, comfortable: f32) -> Pixels {
     scaled_px(for_room(compact, standard, comfortable))
 }
 
-/// [`by_room`] before the interface scale.
+/// [`by_room`] before the interface scale. A row height of the user's own between two densities
+/// has the room between theirs, so each step of the height shows everywhere, not only in the list.
 fn for_room(compact: f32, standard: f32, comfortable: f32) -> f32 {
-    match ROOM.load(Ordering::Relaxed) {
-        0 => compact,
-        2 => comfortable,
-        _ => standard,
+    let [low, mid, high] = DENSITY_ROWS.map(f32::from);
+    let px = row_px();
+    let (from, to, part) = if px <= mid {
+        (compact, standard, (px - low) / (mid - low))
+    } else {
+        (standard, comfortable, (px - mid) / (high - mid))
+    };
+    (to - from).mul_add(part.clamp(0., 1.), from)
+}
+
+/// The list's row heights (px at 100%) in compact, standard and comfortable density.
+pub const DENSITY_ROWS: [u8; 3] = [21, 32, 40];
+
+/// The list's row height before scale and text size: the user's own, or the density's.
+fn row_px() -> f32 {
+    match ROW_H.load(Ordering::Relaxed) {
+        0 => f32::from(DENSITY_ROWS[ROOM.load(Ordering::Relaxed).min(2) as usize]),
+        px => px as f32,
     }
 }
 
@@ -3310,6 +3327,30 @@ mod tests {
         assert_eq!(pack(usage_fill(0.)), pack(signal()));
         assert_eq!(pack(usage_fill(USAGE_DANGER)), pack(signal()));
         assert_eq!(pack(usage_fill(0.95)), pack(danger()));
+    }
+
+    /// Each step of the user's own row height moves the sidebar's rows and the room around, not
+    /// only the list's; at a density's height they are the density's.
+    #[test]
+    fn every_row_height_shows_in_the_sidebar_too() {
+        let mut last = Pixels::ZERO;
+        for px in 18..=40 {
+            set_row_height(Some(px));
+            assert!(h_row_side() > last, "{px}");
+            last = h_row_side();
+        }
+        for (density, row) in [Density::Compact, Density::Standard, Density::Comfortable]
+            .into_iter()
+            .zip(DENSITY_ROWS)
+        {
+            set_density(density);
+            set_row_height(None);
+            let own = (h_row_side(), list_inset(), paper_gap());
+            set_row_height(Some(row));
+            assert_eq!((h_row_side(), list_inset(), paper_gap()), own);
+        }
+        set_row_height(None);
+        set_density(Density::Standard);
     }
 
     /// The colors OneCommander gives these ages, give or take what it rounds.

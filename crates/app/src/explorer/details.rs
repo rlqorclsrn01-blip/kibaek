@@ -912,16 +912,26 @@ impl Default for DateTexts {
 
 /// How long ago an item changed ([`Explorer::age`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Age {
-    pub(super) minutes: i64,
+pub(crate) struct Age {
+    pub(crate) minutes: i64,
     /// Local days: 1 for yesterday.
     pub(super) days: i64,
 }
 
 impl Age {
+    /// How long ago `time` was, in whole days of 24 hours: for a picture of a list.
+    pub(crate) fn of(time: SystemTime) -> Option<Self> {
+        let ago = SystemTime::now().duration_since(time).ok()?.as_secs() / 60;
+        let minutes = i64::try_from(ago).ok()?;
+        Some(Self {
+            minutes,
+            days: minutes / 1_440,
+        })
+    }
+
     /// As its badge says it, in OneCommander's steps: minutes, hours within a day, days for two
     /// months, months for a year, then years.
-    pub(super) fn text(self) -> std::borrow::Cow<'static, str> {
+    pub(crate) fn text(self) -> std::borrow::Cow<'static, str> {
         match self.minutes {
             m @ ..60 => t!("cell.age_minutes", count = m),
             m @ ..1_440 => t!("cell.age_hours", count = m / 60),
