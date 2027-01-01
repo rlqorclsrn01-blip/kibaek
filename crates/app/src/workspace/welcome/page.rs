@@ -242,12 +242,14 @@ impl Focusable for WelcomePage {
 
 /// Whether `s` has everything the presets set as it comes.
 fn as_it_comes(s: &Settings) -> bool {
-    let fresh = Settings::default();
-    SOURCES
-        .into_iter()
-        .flatten()
-        .flat_map(Source::items)
-        .all(|item| item.is_set(s) == item.is_set(&fresh))
+    let fresh = Settings::built_in();
+    s.double_click_up == fresh.double_click_up
+        && s.text_size == fresh.text_size
+        && SOURCES
+            .into_iter()
+            .flatten()
+            .flat_map(Source::items)
+            .all(|item| item.is_set(s) == item.is_set(&fresh))
 }
 
 impl WelcomePage {

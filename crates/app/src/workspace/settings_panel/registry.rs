@@ -755,7 +755,7 @@ pub(super) static ROWS: &[Row] = &[
     .holds(Holds::Value(Value {
         differs: |s, d| s.row_height() != d.row_height(),
         copy: |to, from| to.set_row_height(from.row_height()),
-        words: |s| label_of(&appearance::density_options(), &s.row_height()),
+        words: |s| crate::row_height::label(s.row_height()),
         report: |s| Some(said(s.row_height())),
     })),
     // Where the layout editor and the way back to the built-in arrangement can always be found,
@@ -1639,8 +1639,8 @@ pub(super) static ROWS: &[Row] = &[
 ];
 
 thread_local! {
-    /// `Settings::default()`, made once: every row compares with it and resets to it.
-    static DEFAULTS: Settings = Settings::default();
+    /// `Settings::built_in()`, made once: every row compares with it and resets to it.
+    static DEFAULTS: Settings = Settings::built_in();
 }
 
 /// Runs `f` with the default settings.

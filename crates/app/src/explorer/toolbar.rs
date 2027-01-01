@@ -34,7 +34,7 @@ use gpui::{
 
 use super::{Explorer, ViewMode};
 use crate::key_reorder::KeyMove;
-use crate::settings::{Density, Settings};
+use crate::settings::Settings;
 
 /// What pressing a button does: its click.
 type Press = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
@@ -381,8 +381,8 @@ impl Explorer {
 /// The keyboard in the row's flyouts, Sort and View options (#322). Opened from the keyboard or
 /// by a screen reader, a flyout takes the focus, on its checked choice: Up and Down (and Tab) move
 /// between its choices, the one the keyboard is on is read as focused and shows the ring, Space
-/// and Enter pick it, Left and Right move the icon size slider, and Escape closes the flyout and
-/// goes back to its button. Like the row, the flyout is one stop: the focus is on the flyout, its
+/// and Enter pick it, Left and Right move the icon size or row height slider, and Escape closes the
+/// flyout and goes back to its button. Like the row, the flyout is one stop: the focus is on the flyout, its
 /// choices are read as focused in turn (`aria_active_descendant`). Opened with the mouse, it
 /// leaves the focus where it was, as before. The Sort flyout's choices side by side and its
 /// submenu take Left and Right as `explorer/sortopts.rs` says.
@@ -494,8 +494,8 @@ pub(super) enum Choice {
     Layout(ViewMode),
     /// View options: the icon size slider.
     IconSize,
-    /// View options: a row density.
-    Density(Density),
+    /// View options: the row height's scale.
+    RowHeight,
     /// View options: a switch.
     Switch(ViewSwitch),
 }
@@ -677,6 +677,16 @@ impl Explorer {
                 }
                 at
             }
+            ("left" | "right", false) if choices[at] == Choice::RowHeight => {
+                let px = crate::settings::SettingsStore::global(cx)
+                    .read(cx)
+                    .settings
+                    .row_height();
+                if let Some(to) = crate::row_height::key_step(key, px) {
+                    crate::row_height::pick(to, cx);
+                }
+                at
+            }
             _ => match step_through((key, m.shift), at, last) {
                 Some(to) => to,
                 None => return,
@@ -739,11 +749,7 @@ impl Explorer {
             }
             Choice::Layout(ViewMode::List) => self.view_list(&super::ViewList, window, cx),
             // The arrows move it.
-            Choice::IconSize => {}
-            Choice::Density(density) => change(cx, |s| {
-                s.density = density;
-                s.row_height = None;
-            }),
+            Choice::IconSize | Choice::RowHeight => {}
             Choice::Switch(switch) => self.flip_view_switch(switch, cx),
         }
     }

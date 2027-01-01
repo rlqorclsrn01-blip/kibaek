@@ -9,7 +9,7 @@
 //! - the layout (Details, List, Icons, Columns, Photos);
 //! - Icons: the icon size slider, any size from small to 256 px (`explorer/icons.rs`); Photos:
 //!   the same slider sizes the pictures (`explorer/photos.rs`);
-//!   Details and List: row density (not in split panes, whose rows are tighter unless compact);
+//!   Details and List: the row height, on a scale (`row_height.rs`);
 //! - switches for grouping, the Details tree, hidden items and file name extensions. Grouping is
 //!   the folder's own (#478; "Group by" in the sort flyout says by what); the others are the same
 //!   settings as in Settings, so every tab follows.
@@ -30,7 +30,6 @@ use super::{Explorer, IconSize, ViewColumns, ViewDetails, ViewList, ViewMode, Vi
 use crate::a11y::A11yExt as _;
 use crate::assets::Icon;
 use crate::components::click_away;
-use crate::settings::{Density, Settings};
 use crate::theme;
 use crate::workspace::TooltipBelowExt as _;
 
@@ -53,17 +52,14 @@ pub(super) fn segment_h() -> gpui::Pixels {
     crate::theme::scaled_px(22.)
 }
 
-/// The densities offered, in order.
-const DENSITIES: [Density; 3] = [Density::Compact, Density::Standard, Density::Comfortable];
-
-/// The view options flyout's own state: whether it is open, its fade out and the icon size
-/// slider's drag. Only this module changes it; the toolbar and tests ask whether it is open,
+/// The view options flyout's own state: whether it is open, its fade out and the drag of its
+/// slider. Only this module changes it; the toolbar and tests ask whether it is open,
 /// and tests see it fading.
 pub(crate) struct ViewOptions {
     open: bool,
     /// Just closed and fading out.
     pub(crate) closing: Option<crate::motion::Leaving<()>>,
-    /// The icon size slider is being dragged.
+    /// The icon size or row height slider is being dragged.
     slider_drag: Rc<std::cell::Cell<bool>>,
 }
 
@@ -94,19 +90,16 @@ impl Explorer {
         self.flyout_by_key(self.view_options.open, at, "view-options", window, cx);
     }
 
-    /// The flyout's choices in order: the layouts, then the icon size (Icons) or the row density
-    /// (Details and List, not in split panes, whose rows are tighter unless compact), then the
-    /// switches.
+    /// The flyout's choices in order: the layouts, then the icon size (Icons) or the row height
+    /// (Details and List), then the switches.
     pub(super) fn view_choices(&self) -> Vec<Choice> {
         let mode = self.view_mode;
         let mut choices: Vec<Choice> = LAYOUTS.into_iter().map(Choice::Layout).collect();
         match mode {
             // The photo wall's picture size is the icon size's slider (#289).
             ViewMode::Icons | ViewMode::Photos => choices.push(Choice::IconSize),
-            ViewMode::Details | ViewMode::List if !self.pane.split => {
-                choices.extend(DENSITIES.map(Choice::Density));
-            }
-            ViewMode::Details | ViewMode::List | ViewMode::Columns => {}
+            ViewMode::Details | ViewMode::List => choices.push(Choice::RowHeight),
+            ViewMode::Columns => {}
         }
         // The photo wall has its timeline instead of groups; the List view runs through the
         // list's order, without groups.
@@ -309,10 +302,11 @@ impl Explorer {
             ));
         let size_block = if choices.contains(&Choice::IconSize) {
             Some(self.icon_size_block(mark(Choice::IconSize), cx))
-        } else if choices.contains(&Choice::Density(Density::Standard)) {
-            Some(density_block(
-                settings.density,
-                DENSITIES.map(|d| mark(Choice::Density(d))),
+        } else if choices.contains(&Choice::RowHeight) {
+            Some(row_height_block(
+                settings.row_height(),
+                Rc::clone(&self.view_options.slider_drag),
+                mark(Choice::RowHeight),
             ))
         } else {
             None
@@ -555,47 +549,52 @@ pub(super) fn text_segment(
         .on_click(on_click)
 }
 
-/// Details: row density as three text segments (the same setting as in Settings). `marks`: where
-/// the keyboard is, as [`DENSITIES`].
-fn density_block(density: Density, marks: [Mark; 3]) -> AnyElement {
-    let option = |value: Density, label: std::borrow::Cow<'static, str>| {
-        let mark = DENSITIES
-            .iter()
-            .position(|d| *d == value)
-            .map_or((false, false), |ix| marks[ix]);
-        text_segment(
-            (
-                ("vo-density", value as usize).into(),
-                format!("vo-density-{}", value as usize),
-                label,
-            ),
-            value == density && theme::own_row_height().is_none(),
-            mark,
-            segment_h(),
-            move |_, _, cx| {
-                set(cx, |st| {
-                    st.density = value;
-                    st.row_height = None;
-                });
-            },
-        )
-    };
+/// Details and List: the row height's scale, the same setting as in Settings. `(claim, ring)`:
+/// the keyboard is on it.
+fn row_height_block(
+    px: u8,
+    dragging: Rc<std::cell::Cell<bool>>,
+    (claim, ring): Mark,
+) -> AnyElement {
+    let title = t!("view.density");
+    let value = crate::row_height::label(px);
     div()
         .flex()
         .flex_col()
         .gap(theme::s_6())
         .pt(theme::s_8())
-        .child(div().px(theme::s_8()).child(crate::a11y::readable(
-            "vo-density-title",
-            t!("view.density").into_owned(),
-        )))
         .child(
-            crate::components::Segmented::new()
-                .into_div()
-                .mx(theme::s_8())
-                .child(option(Density::Compact, t!("density.compact")))
-                .child(option(Density::Standard, t!("density.standard")))
-                .child(option(Density::Comfortable, t!("density.comfortable"))),
+            div()
+                .flex()
+                .items_center()
+                .px(theme::s_8())
+                .child(
+                    div()
+                        .flex_1()
+                        .child(crate::a11y::readable("vo-density-title", title.to_string())),
+                )
+                .child(
+                    div()
+                        .text_size(theme::fs_12())
+                        .text_color(theme::text_muted())
+                        .child(crate::a11y::readable("vo-density-value", value.to_string())),
+                ),
+        )
+        .child(
+            div()
+                .id("vo-density")
+                .debug_selector(|| "vo-density".to_owned())
+                .a11y(gpui::Role::Slider, title.to_string())
+                .when(crate::a11y::active(), |d| d.aria_value(value.to_string()))
+                .when(
+                    claim,
+                    gpui::StatefulInteractiveElement::aria_active_descendant,
+                )
+                .when(ring, |d| {
+                    d.rounded(theme::r_4()).shadow(crate::theme::focus_ring())
+                })
+                .px(theme::s_8())
+                .child(crate::row_height::scale(px, dragging)),
         )
         .into_any_element()
 }
@@ -672,8 +671,4 @@ fn toggle_row(
         )
     })
     .into_any_element()
-}
-
-fn set(cx: &mut App, f: impl FnOnce(&mut Settings)) {
-    crate::settings::SettingsStore::global(cx).update(cx, |s, cx| s.update(f, cx));
 }

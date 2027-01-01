@@ -1520,6 +1520,33 @@ pub(crate) struct Settings {
     pub(crate) kept: std::collections::BTreeMap<String, Vec<(usize, serde_json::Value)>>,
 }
 
+impl Settings {
+    /// kibaek's own way of working, which a first start gets: tabs on top, a double click on empty
+    /// space goes up, smaller text, one empty folder group called `group` and This PC folded. Not
+    /// [`Settings::default`]: a file without one of these keys keeps what it had.
+    pub(crate) fn kibaek(group: &str) -> Self {
+        let mut s = Self {
+            tab_layout: TabLayout::Horizontal,
+            double_click_up: true,
+            text_size: Some(90),
+            collapsed_sections: vec![SidebarSection::ThisPc],
+            ..Self::default()
+        };
+        s.add_folder_group(group);
+        s
+    }
+
+    /// What the settings are compared with and reset to: as a first start has them. In tests
+    /// Arke's, which they are written for.
+    pub(crate) fn built_in() -> Self {
+        if cfg!(test) {
+            Self::default()
+        } else {
+            Self::kibaek(&t!("sidebar.first_group"))
+        }
+    }
+}
+
 impl Default for Settings {
     #[expect(clippy::too_many_lines, reason = "one line per setting")]
     fn default() -> Self {
@@ -1778,25 +1805,19 @@ impl Settings {
 
     /// The list's row height, px at 100 %.
     pub(crate) fn row_height(&self) -> u8 {
-        self.row_height.unwrap_or(match self.density {
-            Density::Compact => 21,
-            Density::Standard => 32,
-            Density::Comfortable => 40,
-        })
+        self.row_height
+            .unwrap_or(crate::theme::DENSITY_ROWS[self.density as usize])
     }
 
-    /// Sets the list's row height: a density where one has it, else the height with the room
-    /// around it of the density nearest to it.
+    /// Sets the list's row height, the same in every pane, and the density nearest to it, which
+    /// versions without this setting read.
     pub(crate) fn set_row_height(&mut self, px: u8) {
         self.density = match px {
             ..=24 => Density::Compact,
             25..=36 => Density::Standard,
             _ => Density::Comfortable,
         };
-        self.row_height = None;
-        if self.row_height() != px {
-            self.row_height = Some(px);
-        }
+        self.row_height = Some(px);
     }
 
     pub(crate) fn save_remote_place(&mut self, mut place: RemotePlace) {
@@ -2038,6 +2059,9 @@ impl SettingsStore {
             crate::platform::sys::remembered_redirection_policy(loaded.redirection_guard_by_policy);
         // Not in tests: those of the sidebar as Arke has it read files too.
         if !cfg!(test) {
+            if first_run {
+                loaded = Settings::built_in();
+            }
             loaded.start_folder_groups(&t!("sidebar.group_of_list"));
         }
         let merged = loaded != file;
@@ -4673,20 +4697,46 @@ mod tests {
         assert!(read(old).show_type);
     }
 
+    /// What a first start gets, and that a file written before it keeps its own.
     #[test]
-    fn a_row_height_is_a_density_or_its_own() {
+    fn kibaeks_own_way_is_only_for_a_first_start() {
+        let new = Settings::kibaek("Group");
+        assert_eq!(new.tab_layout, TabLayout::Horizontal);
+        assert!(new.double_click_up && new.iso_dates);
+        assert_eq!(new.text_size, Some(90));
+        assert_eq!(new.collapsed_sections, [SidebarSection::ThisPc]);
+        let groups = new.groups_of_folders();
+        assert!(groups.len() == 1 && groups[0].items.is_empty() && !groups[0].collapsed);
+        let shown: Vec<Col> = Col::ALL
+            .into_iter()
+            .filter(|col| col.movable() && col.enabled_in(&new))
+            .collect();
+        assert_eq!(shown.len(), 3, "{shown:?}");
+        assert!(new.show_extension && new.show_modified && new.show_size);
+
+        let kept = file::decode(br#"{"version": 1, "iso_dates": true}"#).unwrap();
+        assert_eq!(kept.tab_layout, Settings::default().tab_layout);
+        assert!(!kept.double_click_up && kept.collapsed_sections.is_empty());
+        assert_eq!(kept.text_size, None);
+    }
+
+    #[test]
+    fn a_row_height_keeps_the_nearest_density() {
         let mut s = Settings::default();
-        for (px, density, own) in [
-            (21, Density::Compact, None),
-            (24, Density::Compact, Some(24)),
-            (26, Density::Standard, Some(26)),
-            (32, Density::Standard, None),
-            (40, Density::Comfortable, None),
+        for (px, density) in [
+            (21, Density::Compact),
+            (24, Density::Compact),
+            (26, Density::Standard),
+            (32, Density::Standard),
+            (40, Density::Comfortable),
         ] {
+            s.density = density;
+            s.row_height = None;
+            assert!([21, 32, 40].contains(&s.row_height()), "the density's own");
             s.set_row_height(px);
             assert_eq!(
                 (s.row_height(), s.density, s.row_height),
-                (px, density, own)
+                (px, density, Some(px))
             );
         }
     }
