@@ -1,8 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
-  <!-- kibaek's icon at 40 px and below: the same folder in flat colors with straight edges on the
-       32 px grid, so it stays crisp in the taskbar. -->
-  <path fill="#0060F6" d="M1 7 Q1 4 4 4 H11 Q12.6 4 13.5 5.2 L15 7 H27 Q30 7 30 10 V20 H1 Z"/>
-  <path fill="#84F2FC" d="M4 11 Q4 9.5 5.5 9.5 H26 Q27.5 9.5 27.5 11 V20 H4 Z"/>
-  <path fill="#0A3FF0" d="M1 18.5 C9 21 14 18.5 19 15 C22.5 12.5 25 11 29 11 Q31 11 31 13 V26 Q31 29 28 29 H4 Q1 29 1 26 Z"/>
-  <path fill="#1487FF" d="M1 18.5 C9 21 14 18.5 19 15 C22.5 12.5 25 11 29 11 Q31 11 31 13 V14.2 Q31 12.6 29 12.6 C25.5 12.6 23 14 19.6 16.4 C14.6 20 9 22.4 1 20 Z"/>
+  <!-- kibaek's icon at 40 px and below: the same folder and sheets in flat colors, the folder on the
+       32 px grid so it stays crisp in the taskbar. -->
+  <path fill="#5847CA" d="M1 7 Q1 4 4 4 H11 Q12.6 4 13.5 5.2 L15 7 H27 Q30 7 30 10 V20 H1 Z"/>
+  <rect x="7.5" y="5.2" width="20" height="14" rx="1.3" fill="#A99CFA" transform="rotate(9 16 21)"/>
+  <rect x="5.8" y="7.2" width="21" height="12" rx="1.3" fill="#D3CBFF" transform="rotate(2 16 21)"/>
+  <rect x="4.6" y="10.4" width="21" height="9" rx="1.3" fill="#FFFFFF" transform="rotate(-5 16 21)"/>
+  <path fill="#8C7CF2" d="M1 18.5 C9 21 14 18.5 19 15 C22.5 12.5 25 11 29 11 Q31 11 31 13 V26 Q31 29 28 29 H4 Q1 29 1 26 Z"/>
+  <path fill="#B9AEFF" d="M1 18.5 C9 21 14 18.5 19 15 C22.5 12.5 25 11 29 11 Q31 11 31 13 V14.2 Q31 12.6 29 12.6 C25.5 12.6 23 14 19.6 16.4 C14.6 20 9 22.4 1 20 Z"/>
 </svg>

@@ -936,13 +936,13 @@ impl Snapshot {
 /// for Undo.
 pub(crate) fn reset_all(s: &mut Settings) -> Snapshot {
     let before = Snapshot::of(s);
-    Snapshot::of(&Settings::default()).restore(s);
+    Snapshot::of(&Settings::built_in()).restore(s);
     before
 }
 
 /// Whether the whole window is arranged as built in.
 pub(crate) fn is_all_builtin(s: &Settings) -> bool {
-    Snapshot::of(s) == Snapshot::of(&Settings::default())
+    Snapshot::of(s) == Snapshot::of(&Settings::built_in())
 }
 
 /// The pane bar's arrangement as a pane draws it, worked out when the settings change

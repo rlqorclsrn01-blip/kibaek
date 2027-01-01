@@ -187,7 +187,7 @@ pub(crate) use confirm::{admin_item, extension_changed};
 pub(crate) use conflicts::Answers;
 #[cfg(test)]
 pub(crate) use conflicts::Choice;
-pub(crate) use details::text_width;
+pub(crate) use details::{Age, text_width};
 pub(crate) use header::{ColumnList, Divider, Measure, Resizing, SortedBy, label_cell};
 pub(crate) use marquee::{
     Ground, ListBounds, Marquee, MarqueeList, Tiles, beside_text, drawn_height, lines_between,

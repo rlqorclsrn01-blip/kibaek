@@ -17,9 +17,10 @@
 
 use minisign_verify::{PublicKey, Signature};
 
-/// Arke's update keys (minisign public keys). While a key is being replaced, the old and the new
+/// This copy's own update key (a minisign public key), not the original Arke's: a release of the
+/// original is refused. The secret half is the repository secret `MINISIGN_SECRET_KEY`. While a key is being replaced, the old and the new
 /// one are both here for a few releases.
-const KEYS: [&str; 1] = ["RWTaWSr3SFSSunIocrKdQcaM3w3q2qEHs+gw6rfwWnfmm41uuixOzGNm"];
+const KEYS: [&str; 1] = ["RWT3RtgB2Im/tFG3MuW1q20mhVZMCRa+ljz+i79Ih4z+atW+rztNZpRO"];
 
 /// Why a download wasn't accepted.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]

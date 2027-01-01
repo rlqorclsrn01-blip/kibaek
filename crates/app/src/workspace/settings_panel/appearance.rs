@@ -19,7 +19,7 @@ use gpui::{
 
 use super::rows::{
     OptionFont, Ui, card, choice, choice_with, expander, readable, row, row_over, set, sub_row,
-    sub_row_with, text_button,
+    sub_row_with, text_button, two_controls,
 };
 use super::tiles::{Held, THEME_TILE, mode_tiles, pick, radio_group, swatch, swatch_size};
 use super::{Browse, Page, SettingsEvent, SettingsPanel};
@@ -306,29 +306,45 @@ pub(super) fn ui_scale(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyEleme
     )
 }
 
-/// How tall the list's rows are, px at 100 %; those of a density have its name too.
-pub(super) fn density_options() -> [(u8, Cow<'static, str>); 14] {
-    [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 32, 34, 36, 40].map(|px| {
-        let name = match px {
-            21 => t!("density.compact"),
-            32 => t!("density.standard"),
-            40 => t!("density.comfortable"),
-            _ => return (px, Cow::Owned(format!("{px} px"))),
-        };
-        (px, Cow::Owned(format!("{px} px · {name}")))
-    })
-}
-
+/// How tall the list's rows are, on a scale; the value is before it, so the scale stays put.
 pub(super) fn density(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
+    use crate::row_height::{HIGHEST, LOWEST, key_step, label, pick, scale, scale_w};
+    let px = p.s.row_height();
+    let value = label(px);
+    // A tab stop of its own, with the keys of a Windows slider.
+    let slider = div()
+        .id("density")
+        .debug_selector(|| "density".to_owned())
+        .a11y(gpui::Role::Slider, t!("settings.list_density").into_owned())
+        .a11y_node(move |node| {
+            node.set_numeric_value(f64::from(px));
+            node.set_min_numeric_value(f64::from(LOWEST));
+            node.set_max_numeric_value(f64::from(HIGHEST));
+            node.set_numeric_value_step(1.);
+        })
+        .key_stop()
+        .rounded(theme::r_8())
+        .on_key_down(move |event: &gpui::KeyDownEvent, _, cx| {
+            if event.keystroke.modifiers.modified() {
+                return;
+            }
+            if let Some(to) = key_step(event.keystroke.key.as_str(), px) {
+                cx.stop_propagation();
+                pick(to, cx);
+            }
+        })
+        .child(
+            scale(px, std::rc::Rc::clone(&p.panel.slider_drag))
+                .w(scale_w())
+                .max_w_full(),
+        );
+    let value = div()
+        .text_size(theme::fs_12())
+        .text_color(theme::text_muted())
+        .child(value.into_owned());
     sub_row(
         t!("settings.list_density"),
-        choice(
-            "density",
-            &density_options(),
-            p.s.row_height(),
-            crate::settings::Settings::set_row_height,
-            p.ui,
-        ),
+        two_controls(value, theme::s_12(), slider),
     )
 }
 

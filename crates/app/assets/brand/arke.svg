@@ -1,31 +1,36 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="6 20 912 912" width="256" height="256">
-  <!-- kibaek's icon: a blue folder with a sheet in it, redrawn from the picture its owner chose. -->
+  <!-- kibaek's icon: a violet folder with three sheets fanned out in it. The shape comes from the
+       picture its owner chose; the colors and the sheets are design C2. -->
   <defs>
     <linearGradient id="back" x1="0.15" y1="0.75" x2="0.75" y2="0">
-      <stop offset="0" stop-color="#0038D6"/>
-      <stop offset="0.5" stop-color="#0157F4"/>
-      <stop offset="1" stop-color="#0478FE"/>
-    </linearGradient>
-    <linearGradient id="sheet" x1="0" y1="1" x2="0.25" y2="0">
-      <stop offset="0" stop-color="#4FD3FB"/>
-      <stop offset="0.5" stop-color="#74ECFC"/>
-      <stop offset="1" stop-color="#9BFAFD"/>
+      <stop offset="0" stop-color="#5140C4"/>
+      <stop offset="0.5" stop-color="#6250D6"/>
+      <stop offset="1" stop-color="#7766E6"/>
     </linearGradient>
     <linearGradient id="lip" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#0283F6"/>
-      <stop offset="0.2" stop-color="#12B0FB"/>
-      <stop offset="1" stop-color="#33D9FC"/>
+      <stop offset="0" stop-color="#8F80F2"/>
+      <stop offset="0.2" stop-color="#A99CFA"/>
+      <stop offset="1" stop-color="#C4BBFF"/>
     </linearGradient>
     <linearGradient id="front" x1="0.62" y1="0" x2="0.45" y2="1">
-      <stop offset="0" stop-color="#02A2FE"/>
-      <stop offset="0.3" stop-color="#0079FD"/>
-      <stop offset="0.6" stop-color="#0050F8"/>
-      <stop offset="0.88" stop-color="#012DEB"/>
-      <stop offset="1" stop-color="#0230EE"/>
+      <stop offset="0" stop-color="#B3A7FF"/>
+      <stop offset="0.3" stop-color="#9D8FFA"/>
+      <stop offset="0.6" stop-color="#8978F0"/>
+      <stop offset="0.88" stop-color="#7765E4"/>
+      <stop offset="1" stop-color="#7361E0"/>
     </linearGradient>
+    <clipPath id="on-folder">
+      <path d="M36 205 C36 140 78 95 140 95 H318 C358 95 380 112 402 143 L424 173 C437 191 448 198 470 198 H780 C826 198 853 226 853 270 V600 H30 Z"/>
+      <rect x="190" y="140" width="600" height="430" rx="44" transform="rotate(9 450 620)"/>
+    </clipPath>
   </defs>
   <path fill="url(#back)" d="M36 205 C36 140 78 95 140 95 H318 C358 95 380 112 402 143 L424 173 C437 191 448 198 470 198 H780 C826 198 853 226 853 270 V600 H30 Z"/>
-  <path fill="url(#sheet)" d="M118 306 C118 274 138 255 170 255 L742 258 C774 258 794 279 794 310 V600 H112 Z"/>
+  <g clip-path="url(#on-folder)"><rect x="185" y="131" width="610" height="440" rx="50" fill="#3A2AA0" opacity=".22" transform="rotate(9 450 620)"/></g>
+  <rect x="190" y="140" width="600" height="430" rx="44" fill="#A99CFA" transform="rotate(9 450 620)"/>
+  <g clip-path="url(#on-folder)"><rect x="155" y="179" width="610" height="440" rx="50" fill="#3A2AA0" opacity=".22" transform="rotate(2 450 620)"/></g>
+  <rect x="160" y="188" width="600" height="430" rx="44" fill="#D3CBFF" transform="rotate(2 450 620)"/>
+  <g clip-path="url(#on-folder)"><rect x="135" y="253" width="610" height="440" rx="50" fill="#3A2AA0" opacity=".22" transform="rotate(-5 450 620)"/></g>
+  <rect x="140" y="262" width="600" height="430" rx="44" fill="#FFFFFF" transform="rotate(-5 450 620)"/>
   <path fill="url(#lip)" d="M30 520 C32 494 62 478 118 478 L440 486 L400 560 H30 Z"/>
   <path fill="url(#front)" d="M30 514 C34 540 84 552 158 552 C262 552 366 522 470 462 C592 392 688 306 832 306 C872 306 893 328 893 366 L900 760 C900 820 860 858 800 858 H124 C64 858 24 820 24 760 Z"/>
 </svg>

@@ -162,6 +162,7 @@ mod remote_shell;
 mod resident;
 mod resident_service;
 mod resource_growth;
+mod row_height;
 mod saved_workspaces;
 mod search_history;
 mod session;
