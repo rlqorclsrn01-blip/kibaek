@@ -25,7 +25,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::json_store::{self, JsonFile, JsonStore, Parsed};
-use crate::settings::{Session, SessionSplit, SessionTab, SettingsStore};
+use crate::settings::{Session, SessionSplit, SessionTab, SettingsStore, WindowPlace};
 use crate::workspace_icon::{self, WorkspaceIcon};
 
 /// A burst of changes (renaming twice, deleting a few) becomes one write.
@@ -51,6 +51,9 @@ pub(crate) struct SavedWorkspace {
     /// before 0.15, which people open to get back to where they started.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) auto: bool,
+    /// Where the window that shows it is, or was when it closed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) place: Option<WindowPlace>,
     /// Shown instead of the first letter of its name.
     #[serde(
         default,
@@ -231,6 +234,14 @@ impl Workspaces {
                 .is_some_and(|w| w.take_tabs(session))
     }
 
+    /// The window showing the workspace `name`, which keeps up with it, is at `place` now. Returns
+    /// whether that is news.
+    fn keep_place(&mut self, name: &str, place: &WindowPlace) -> bool {
+        (self.list.iter_mut())
+            .find(|w| w.auto && same_name(&w.name, name))
+            .is_some_and(|w| w.place.replace(place.clone()).as_ref() != Some(place))
+    }
+
     /// Changes the workspace called `name`, for its icon and whether it keeps up.
     pub(crate) fn change(&mut self, name: &str, f: impl FnOnce(&mut SavedWorkspace)) {
         if let Some(w) = self.list.iter_mut().find(|w| same_name(&w.name, name)) {
@@ -323,6 +334,7 @@ impl Workspaces {
             tabs,
             split: None,
             auto: true,
+            place: None,
             icon: None,
             color: Some(self.free_color()),
         };
@@ -330,6 +342,7 @@ impl Workspaces {
             Some(old) => {
                 *old = SavedWorkspace {
                     auto: old.auto,
+                    place: old.place.take(),
                     color: Some(old.color()),
                     icon: old.icon.take(),
                     ..saved
@@ -589,6 +602,20 @@ impl WorkspaceStore {
     /// session (`session_state::save_soon`), not each time.
     pub(crate) fn follow(&mut self, name: &str, session: &Session) {
         if self.file.is_loaded() && self.workspaces.follow(name, session) {
+            self.file.note_change();
+        }
+    }
+
+    /// [`Self::follow`] for a window that closed, written at once: what is saved as a window
+    /// closes may be written before this is known.
+    pub(crate) fn keep_closed(&mut self, name: &str, session: &Session) {
+        self.follow(name, session);
+        json_store::save_now(self);
+    }
+
+    /// The same for where that window is.
+    pub(crate) fn keep_place(&mut self, name: &str, place: &WindowPlace) {
+        if self.file.is_loaded() && self.workspaces.keep_place(name, place) {
             self.file.note_change();
         }
     }

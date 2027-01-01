@@ -190,6 +190,7 @@ fn decode_noting(bytes: &[u8]) -> serde_json::Result<(Settings, Vec<String>)> {
     }
     settings.migrate_first_kibaek(bytes);
     settings.check_favorite_groups();
+    settings.check_folder_groups();
     // A file from a later version (a higher number) loads as this version understands it and
     // keeps its number when saved here, so that version doesn't run its migrations again on
     // settings it already migrated (its own are kept in `other`). The fields this version knows

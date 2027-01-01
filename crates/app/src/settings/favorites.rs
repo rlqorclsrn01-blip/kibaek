@@ -133,6 +133,12 @@ impl Settings {
         slot: PinSlot,
         places: &[crate::shell::Place],
     ) -> PinSlot {
+        // Its own row there: a tile or a row elsewhere stays.
+        if let PinSlot::Group { group, at } = slot
+            && self.add_to_folder_group(group, at, &[path.to_path_buf()])
+        {
+            return slot;
+        }
         // A file stays where it is in the list (#348): a tile is a folder's.
         if matches!(slot, PinSlot::Tile(_))
             && self.is_favorite_file(path)
@@ -184,6 +190,18 @@ impl Settings {
         slot: PinSlot,
         places: &[crate::shell::Place],
     ) {
+        if let PinSlot::Group { group, at } = slot
+            && self.has_folder_groups()
+        {
+            // A group has folders: a program goes to the end of the favorites' list.
+            let (folders, files): (Vec<_>, Vec<_>) = items.iter().partition(|(_, folder)| *folder);
+            let folders: Vec<PathBuf> = folders.into_iter().map(|(path, _)| path.clone()).collect();
+            self.add_to_folder_group(group, at, &folders);
+            for (file, _) in files {
+                self.pin_file(file);
+            }
+            return;
+        }
         let mut at = slot;
         for (path, folder) in items {
             if !folder {
@@ -404,6 +422,7 @@ impl Settings {
     /// followed too.
     pub(crate) fn follow_renames(&mut self, renames: &crate::workspace::Renames) {
         use crate::place_names::key;
+        self.follow_renames_in_groups(renames);
         for picture in self.favorite_icons.values_mut() {
             if let Some(new) = renames.rebased(picture) {
                 *picture = new;

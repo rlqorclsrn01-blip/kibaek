@@ -49,6 +49,7 @@ use gpui::px;
 
 mod actions;
 mod favorites;
+mod folder_groups;
 mod foot;
 mod groups;
 mod layout;
@@ -105,6 +106,21 @@ pub(super) enum SidebarAction {
     RenameGroup(String),
     /// Takes a group apart: its favorites stay, in none.
     DeleteGroup(String),
+    /// Moves a folder group to this place among them (`folder_groups.rs`).
+    MoveGroup {
+        name: String,
+        to: usize,
+    },
+    /// Takes a folder's row out of a folder group; the folder stays on the disk.
+    RemoveFromGroup {
+        path: PathBuf,
+        group: String,
+    },
+    /// Opens a folder in the left pane (`side` 0) or the right one.
+    OpenInPane {
+        path: PathBuf,
+        side: usize,
+    },
     /// "Show all as list" in the Favorites heading's menu, checked while every favorite is a row
     /// of the list (`true`): picked, they all go to the list, or back to the tiles (#924).
     FavoritesAsList(bool),
@@ -358,6 +374,8 @@ pub(super) struct SidebarProps {
     pub(super) workspace_name: Option<String>,
     /// The card for a new workspace is open: "+" stays marked, and closes it.
     pub(super) making_workspace: bool,
+    /// The saved windows' panel is open: its button has no tooltip, which would be over it.
+    pub(super) windows_open: bool,
     /// The window's tabs.
     pub(super) tabs: TabsSnapshot,
 }
@@ -520,6 +538,8 @@ pub(crate) struct Sidebar {
     /// Where dragged folders would be added to the sidebar, as of this frame (`pindrop.rs` keeps
     /// it).
     pub(super) pin_target: pindrop::PinTarget,
+    /// Where the folder group or the row of one being dragged goes (`folder_groups.rs`).
+    pub(super) group_drop: std::cell::Cell<Option<folder_groups::GroupDrop>>,
     /// The line between the places and the tabs is dragged: where the pointer took it and how
     /// tall the places were then (pixels), and how tall they are now.
     pub(super) places_divider: Option<(Pixels, Pixels, Pixels)>,
@@ -620,6 +640,8 @@ pub(crate) struct Sidebar {
     heading_at: foot::Place,
     pub(super) foot_row: foot::Place,
     pub(super) foot_plus: foot::Place,
+    /// The button of the saved windows' panel, at the sidebar's top.
+    pub(super) windows_button: foot::Place,
     /// A cue drawn in the sidebar is still playing: the sidebar's `render` asks for the next
     /// frame once it is drawn (the functions that draw its rows have no `Window`; see
     /// `Sidebar::cue_progress`).
@@ -662,6 +684,7 @@ impl Sidebar {
             peek: super::rail::Peek::default(),
             focus,
             pin_target: pindrop::PinTarget::default(),
+            group_drop: std::cell::Cell::new(None),
             places_divider: None,
             favorite_drag: super::tabdrag::FavoriteDrag::default(),
             shelf_open: false,
@@ -709,6 +732,7 @@ impl Sidebar {
             heading_at: foot::Place::default(),
             foot_row: foot::Place::default(),
             foot_plus: foot::Place::default(),
+            windows_button: foot::Place::default(),
             frame_wanted: std::cell::Cell::new(false),
             keys: super::sidebar_keys::SidebarKeys::default(),
             places_glide: crate::motion::Glide::default(),
@@ -1277,6 +1301,7 @@ impl Workspace {
             nav_tips: (self.nav_tip(true, cx), self.nav_tip(false, cx)),
             workspace_name: self.shown_workspace_name(cx),
             making_workspace: self.making_workspace(cx),
+            windows_open: self.windows_panel.is_some(),
             tabs,
         }
     }
@@ -1310,6 +1335,7 @@ impl Sidebar {
             .flex()
             .flex_col()
             .children(self.render_brand_row(cx))
+            .children(self.window_name(cx))
             // Above the places while it is the first section (R-10); among them otherwise.
             .children(
                 Self::home_sticky(cx)
@@ -1338,6 +1364,7 @@ impl Render for Sidebar {
             &self.heading_at,
             &self.foot_row,
             &self.foot_plus,
+            &self.windows_button,
         ] {
             place.forget();
         }

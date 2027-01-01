@@ -618,7 +618,15 @@ impl Sidebar {
         self.tiles_below.set(runs.below.contains(&Item::Favorites));
         // This PC or Network sets it again where it is drawn.
         self.here_row.set(None);
-        let items = self.place_rows(&runs.above, false, current.as_deref(), &places, cx);
+        let mut items = self.place_rows(&runs.above, false, current.as_deref(), &places, cx);
+        // The folder groups end the places above the tabs, wherever the sections are.
+        let grouped = SettingsStore::global(cx)
+            .read(cx)
+            .settings
+            .has_folder_groups();
+        if grouped {
+            items.extend(self.render_folder_groups(current.as_deref(), items.len(), cx));
+        }
         // The tabs come first: the line is under them and sets their height, not the places'. It
         // sets the sections apart from them, so the first has no rule of its own (#2267).
         let lead = Self::tabs_lead(cx);
@@ -728,7 +736,10 @@ impl Sidebar {
                     this.open_sidebar_menu(e.position, items, cx);
                 }),
             )
-            .when(runs.above_drawn, |d| d.child(places_area));
+            .when(runs.above_drawn || grouped, |d| d.child(places_area))
+            .when(grouped, |d| {
+                self.takes_group_drops(d.child(self.new_group_button()))
+            });
         if horizontal {
             return sidebar.children(foot);
         }

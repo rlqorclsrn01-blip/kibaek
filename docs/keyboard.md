@@ -257,6 +257,7 @@ the keyboard on its first button: Retry, or Sign in.
 | --- | --- |
 | Ctrl+T | Go to folder: a box with recent places, known locations and open tabs; Enter opens the choice in a new tab (or switches to the tab that already has it) |
 | Ctrl+N | New window |
+| Ctrl+Alt+Shift+N | Make a named window, or open a saved one |
 | Ctrl+W or Ctrl+F4 | Close the tab (in split view, the active side) |
 | Ctrl+Shift+T | Reopen the closed tab |
 | Ctrl+Tab or Ctrl+Page Down | Next tab |

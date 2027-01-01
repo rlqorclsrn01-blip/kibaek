@@ -457,17 +457,21 @@ fn last_window_split(cx: &mut App) -> bool {
     store.loaded && store.state.get().last_window_split()
 }
 
-/// A window of its own for a saved workspace, beside the one in use.
+/// A window of its own for a saved workspace: at `place`, where its window was last, or beside the
+/// one in use.
 pub(crate) fn open_saved_window(
     cx: &mut App,
     services: &Services,
     session: settings::Session,
+    place: Option<settings::WindowPlace>,
 ) -> Option<gpui::WindowHandle<Workspace>> {
     let path = session.tabs.first()?.panes.first()?.clone();
     let remembered = (settings::SettingsStore::global(cx).read(cx).state.get())
         .window
         .clone();
-    let restored = later_window_bounds(false, remembered, cx);
+    let restored = place
+        .and_then(|place| restored_bounds(place, cx))
+        .or_else(|| later_window_bounds(false, remembered, cx));
     let start = WindowStart {
         path,
         default: false,

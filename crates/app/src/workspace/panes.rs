@@ -285,6 +285,7 @@ impl Workspace {
         for (i, view) in views.iter().enumerate() {
             let info = PaneInfo {
                 split,
+                number: split.then_some(if i == 0 { 1 } else { 2 }),
                 beside,
                 active: i == in_use,
                 peer: if beside && !covered(1 - i.min(1)) {

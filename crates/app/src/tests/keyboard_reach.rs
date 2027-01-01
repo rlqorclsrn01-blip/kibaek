@@ -424,6 +424,15 @@ const SURFACES: &[Surface] = &[
         sources: &["dialog-role:workspace/workspace_card.rs"],
     },
     Surface {
+        name: "the saved windows",
+        kind: Kind::Dialog,
+        open: |_, cx| {
+            cx.dispatch_action(crate::workspace::SavedWindows);
+            cx.run_until_parked();
+        },
+        sources: &["dialog-role:workspace/windows_panel.rs"],
+    },
+    Surface {
         name: "a workspace's icon",
         kind: Kind::Dialog,
         open: |_, cx| {
@@ -1437,6 +1446,7 @@ keyboard_reach_tests! {
     archive_password_by_keyboard => "archive password",
     empty_bin_by_keyboard => "empty the Recycle Bin",
     new_workspace_by_keyboard => "a new workspace",
+    saved_windows_by_keyboard => "the saved windows",
     workspace_icon_by_keyboard => "a workspace's icon",
     #[cfg_attr(not(windows), ignore = "the uninstaller is Windows only")]
     remove_arke_by_keyboard => "remove Arke",
